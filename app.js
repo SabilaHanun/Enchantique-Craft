@@ -20,7 +20,7 @@ function sample(){const s=blank();s.name=tr('Contoh: happy 365 days');
  s.objs=[{id:uid(),t:'photo',x:31.5,y:17,w:89,h:64,fit:'2R',fx:.5,fy:.5},T('happy','1',{y:11}),T('365 days','1',{num:'5B',y:33}),
  icon(ICONS[3],3,3),icon(ICONS[4],1,10),icon(ICONS[2],52,3),icon(ICONS[4],1,24),icon(ICONS[1],53,34)];
  s.objs.forEach(o=>{if(o.t==='text')alignObj(o,'c',s);else if(o.t==='photo')o.x=44.5;else o.x+=o.x>30?11:0;o.y+=o.t==='photo'?12.5:o.t==='text'?5:o.y>25?9:0});return s}
-let S,sel=null,cur='321',slot=0,tool='move',zoom=1,wmText='enchantique.craft',dirty=false,tab='kanvas';
+let S,sel=null,cur='321',slot=0,tool='move',zoom=1,wmText='enchantique.craft',dirty=false,ver0,tab='kanvas';
 const obj=()=>S.objs.find(o=>o.id===sel);
 /* pilihan kotak manual: m = kunci "x,y" yang terpilih */
 let SB=null,SR=null;const XY=k=>k.split(',').map(Number),setSB=K=>{const D=dim();K=K.filter(k=>{const[x,y]=XY(k);return S.paint[k]&&x>=0&&y>=0&&x<D.c&&y<D.r});if(!K.length){SB=null;return}const P=K.map(XY),X=P.map(p=>p[0]),Y=P.map(p=>p[1]);SB={m:Object.fromEntries(K.map(k=>[k,1])),x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)}};
@@ -174,18 +174,84 @@ function box(o){const D=dim();if(o.t==='photo')return[o.x,o.y,o.w,o.h];const b=c
 let hist=[],fut=[],last='';
 function act(){const j=JSON.stringify(S);if(j!==last){if(last)hist.push(last);if(hist.length>120)hist.shift();fut=[];last=j;dirty=true;later()}sync()}
 function go(a,b){if(!a.length)return;b.push(last);last=a.pop();S=JSON.parse(last);SB=null;if(!obj())sel=null;dirty=true;later();loadPhotos();sync()}
-let lt=0;const flush=()=>{clearTimeout(lt);lt=0;return put('kv','draft',{S,cur})},later=()=>{clearTimeout(lt);lt=setTimeout(flush,500)};
+let lt=0;const flush=()=>{clearTimeout(lt);lt=0;return put('kv','draft',{S,cur,base:ver0,dirty})},later=()=>{clearTimeout(lt);lt=setTimeout(flush,500)};
 addEventListener('pagehide',()=>lt&&flush());document.addEventListener('visibilitychange',()=>document.hidden&&lt&&flush());
 const mem={ph:{},pr:{},kv:{},ic:{}};let idb;
 const open=()=>idb||(idb=new Promise(r=>{try{const q=indexedDB.open('enchantique',1);q.onupgradeneeded=()=>Object.keys(mem).forEach(s=>q.result.createObjectStore(s));q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null)}catch{r(null)}}));
 async function tx(s,m,f){const d=await open();if(!d)return;return new Promise(r=>{try{const t=d.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>r(q.result);t.onerror=t.onabort=()=>r()}catch{r()}})}
-const put=(s,k,v)=>{v=s==='ph'?v:clone(v);mem[s][k]=v;return tx(s,'readwrite',o=>o.put(v,k))};
-const get=async(s,k)=>mem[s][k]??await tx(s,'readonly',o=>o.get(k));
-const del=(s,k)=>{delete mem[s][k];return tx(s,'readwrite',o=>o.delete(k))};
+const put=(s,k,v)=>{mark(s,k);return rawPut(s,k,v)};
+const get=async(s,k)=>mem[s][k]??await tx(s,'readonly',o=>o.get(k))??(s==='ph'?await photoDown(k):undefined);
+const del=(s,k)=>{mark(s,k,true);return rawDel(s,k)};
 const all=async s=>{const v=await tx(s,'readonly',o=>o.getAll())||[],m=new Map(v.map(x=>[x.id,x]));Object.values(mem[s]).forEach(x=>m.set(x.id,x));return[...m.values()]};
 
 async function toCanvas(src,max=2000){const im=new Image();im.src=src;await im.decode();const f=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,im.naturalWidth*f|0);c.height=Math.max(1,im.naturalHeight*f|0);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
 async function loadPhotos(s=S){for(const o of s.objs)if(o.t==='photo'&&o.src&&!imgs.has(o.src)){const b=await get('ph',o.src);let u;try{u=b?URL.createObjectURL(b):o.asset?'/_blob/'+o.asset:null;if(u){imgs.set(o.src,await toCanvas(u));draw();s===S&&filters(curPhoto())}}catch{toast('Foto tidak bisa dimuat. Unggah lagi di tab Foto.')}if(b&&u)URL.revokeObjectURL(u)}}
+
+/* ---------- sinkron Supabase (di web sendiri, bukan di Claude) ----------
+   Data di browser tetap yang utama; tiap proyek/ikon/setelan punya catatan {u: diubah, s: terakhir sama dengan online, x: dihapus}. */
+const XC={url:'https://qrcciypnpxjhzdcxjlgu.supabase.co',key:'sb_publishable_qEUkbb2zjQeCpTO_seUd6w_65pWG-rB'};
+const Y={on:!window.claude&&!/^(localhost|127\.)/.test(location.hostname),s:null,m:new Map(),busy:null,again:false,err:'',at:0,t:0};
+const rawPut=(s,k,v)=>{v=s==='ph'?v:clone(v);mem[s][k]=v;return tx(s,'readwrite',o=>o.put(v,k))},rawDel=(s,k)=>{delete mem[s][k];return tx(s,'readwrite',o=>o.delete(k))};
+const synced=(s,k)=>s==='pr'||s==='ic'||(s==='kv'&&(k==='prefs'||k==='wm'));
+const keep=(k,m)=>{Y.m.set(k,m);return tx('kv','readwrite',o=>o.put({...m,id:'m:'+k,k},'m:'+k))},forget=k=>{Y.m.delete(k);return tx('kv','readwrite',o=>o.delete('m:'+k))};
+function mark(s,k,x){if(!Y.on||!synced(s,k))return;const q=s+':'+k,m=Y.m.get(q);if(x&&m&&m.s===undefined&&!Y.s)forget(q);else keep(q,{u:Math.max(Date.now(),(m?.u||0)+1),s:m?.s,x:!!x});kick()}
+const kick=(t=1200)=>{if(!Y.s)return;clearTimeout(Y.t);Y.t=setTimeout(syncNow,t)};
+const netErr=(c,m)=>Object.assign(new Error(m||c),{c});
+async function req(path,o={},tok){let r;try{r=await fetch(XC.url+path,{...o,headers:{apikey:XC.key,...(tok?{Authorization:'Bearer '+tok}:{}),...o.headers}})}catch{throw netErr('offline')}
+ if(!r.ok){let j={};try{j=await r.json()}catch{}throw Object.assign(netErr(r.status===401||r.status===403?'auth':r.status===404&&/PGRST205|42P01/.test(j.code)||/bucket not found/i.test(j.message||'')?'setup':'server',j.error_code||j.code||j.message),{status:r.status})}return r}
+const sess={get(){try{return JSON.parse(localStorage.ench_sb||'null')}catch{return Y.s}},set(v){Y.s=v;try{v?localStorage.ench_sb=JSON.stringify(v):localStorage.removeItem('ench_sb')}catch{}}};
+const pack=j=>({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,email:j.user.email});
+const auth=(g,b)=>req('/auth/v1/token?grant_type='+g,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).then(pack);
+const lock=f=>navigator.locks?navigator.locks.request('ench_sb',f):f();
+/* token disegarkan bergantian antar tab, supaya token lama tidak dipakai dua kali */
+const token=()=>lock(async()=>{const s=sess.get();if(!s){Y.s=null;throw netErr('auth')}Y.s=s;if(s.exp-Date.now()>9e4)return s.at;
+ try{const n=await auth('refresh_token',{refresh_token:s.rt});sess.set(n);return n.at}catch(e){if(e.status>=400&&e.status<500&&e.status!==429){sess.set(null);throw netErr('auth')}throw e}});
+const api=async(p,o)=>req(p,o,await token());
+const phPath=k=>'/storage/v1/object/photos/'+Y.s.uid+'/'+encodeURIComponent(k);
+async function photoDown(k){if(!Y.on||!Y.s)return;try{const b=await(await api(phPath(k).replace('/object/','/object/authenticated/'))).blob();await rawPut('ph',k,b);keep('ph:'+k,{u:1,s:1});return b}catch{return}}
+async function photoUp(k){if(Y.m.get('ph:'+k))return;const b=mem.ph[k]??await tx('ph','readonly',o=>o.get(k));if(!b)return;await api(phPath(k),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg','x-upsert':'true'},body:b});keep('ph:'+k,{u:1,s:1})}
+const locGet=q=>{const[s,k]=[q.slice(0,2),q.slice(3)];return s==='ph'?null:get(s,k)};
+async function pushOne(q){const m=Y.m.get(q);if(!m)return;const s=q.slice(0,2),k=q.slice(3),v=m.x?null:await locGet(q);if(!m.x&&!v){forget(q);return}
+ if(s==='pr'&&v)for(const o of JSON.parse(v.data).objs)if(o.t==='photo'&&o.src)await photoUp(o.src);
+ await api('/rest/v1/items?on_conflict=user_id,kind,id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:Y.s.uid,kind:s,id:k,data:v,updated:m.u,deleted:!!m.x})});
+ const n=Y.m.get(q);if(n)await keep(q,{...n,s:m.u})}
+/* hasil dari perangkat lain masuk ke browser ini */
+async function takeOne(r){const s=r.kind,k=r.id,q=s+':'+k;if(r.deleted){await rawDel(s,k);await keep(q,{u:r.updated,s:r.updated,x:true})}else{await rawPut(s,k,r.data);await keep(q,{u:r.updated,s:r.updated})}
+ if(s==='pr'){projects=projects.filter(p=>p.id!==k);if(!r.deleted)projects.push(r.data);
+  if(k===S.id){if(r.deleted)dirty=true;else if(!dirty&&!op&&r.data.updated!==ver0){load(JSON.parse(r.data.data));toast('Proyek ini diperbarui dari perangkat lain.')}}}
+ else if(s==='ic'){myIcons=myIcons.filter(i=>i.id!==k);if(!r.deleted)myIcons.unshift(r.data)}
+ else if(!r.deleted&&k==='prefs'){Object.assign(PF,clone(r.data));cur=conv(cur);M.c=conv(M.c)}else if(!r.deleted&&k==='wm')wmText=r.data.t||wmText}
+/* sama-sama berubah sejak sinkron terakhir: proyek yang kalah disimpan sebagai salinan, tidak ada yang hilang */
+async function clash(q,r){const m=Y.m.get(q),v=m.x?null:await locGet(q);
+ if(m.x||!v)return takeOne(r);if(r.deleted)return pushOne(q);
+ if(r.kind==='pr'){if(v.data===r.data.data)return takeOne(r);const mine=(v.updated||0)>(r.data.updated||0),L=mine?r.data:v,d=JSON.parse(L.data);d.id=uid();d.name=(d.name+' (2)').slice(0,60);const c={...L,id:d.id,name:d.name,data:JSON.stringify(d)};await put('pr',c.id,c);projects.push(c);toast('Proyek ini diubah di dua perangkat. Dua-duanya disimpan.');return mine?pushOne(q):takeOne(r)}
+ if(r.id==='prefs'&&r.kind==='kv'&&m.s===undefined){const a=clone(r.data);for(const k of['fav','rec','hide','bhide'])PF[k]=[...new Set([...(PF[k]||[]),...(a[k]||[])])];PF.rec=PF.rec.slice(0,12);PF.names={...a.names,...PF.names};PF.bgs=[...PF.bgs,...(a.bgs||[]).filter(g=>!PF.bgs.some(v=>v.id===g.id))];await rawPut('kv','prefs',PF);return pushOne(q)}
+ return m.u>r.updated?pushOne(q):takeOne(r)}
+async function syncRun(){await token();const me=await tx('kv','readonly',o=>o.get('m-uid'));
+ if(me!==Y.s.uid){for(const[q,m]of[...Y.m])q.startsWith('ph:')||m.x?await forget(q):await keep(q,{...m,s:undefined});await tx('kv','readwrite',o=>o.put(Y.s.uid,'m-uid'))}
+ const R=new Map();for(let i=0;;i+=1000){const a=await(await api('/rest/v1/items?select=kind,id,updated,deleted&order=kind,id&limit=1000&offset='+i)).json();a.forEach(r=>R.set(r.kind+':'+r.id,r));if(a.length<1000)break}
+ for(const[s,L]of[['pr',await all('pr')],['ic',await all('ic')]])for(const v of L)if(!Y.m.has(s+':'+v.id))await keep(s+':'+v.id,{u:v.updated||1});
+ for(const k of['prefs','wm'])if(!Y.m.has('kv:'+k)&&await get('kv',k))await keep('kv:'+k,{u:1});
+ const want=[],push=[];for(const q of new Set([...R.keys(),...Y.m.keys()])){if(q.startsWith('ph:'))continue;const m=Y.m.get(q),r=R.get(q),lc=m&&(m.u!==m.s||(!r&&!m.x)),rc=r&&r.updated!==m?.s;
+  if(!r&&m?.x)await forget(q);else if(r?.deleted&&!m)continue;else if(rc)want.push(r);else if(lc)push.push(q)}
+ for(let i=0;i<want.length;i+=10)for(const kd of['pr','ic','kv']){const w=want.slice(i,i+10).filter(r=>r.kind===kd);if(!w.length)continue;
+  const rows=await(await api('/rest/v1/items?select=kind,id,data,updated,deleted&kind=eq.'+kd+'&id=in.('+encodeURIComponent(w.map(r=>'"'+r.id+'"').join(','))+')')).json();
+  for(const r of rows){const m=Y.m.get(kd+':'+r.id);if(m&&m.u!==m.s)await clash(kd+':'+r.id,r);else await takeOne(r)}}
+ for(const q of push)await pushOne(q);if(want.length)sync();loadPhotos()}
+function syncNow(){clearTimeout(Y.t);if(!Y.on||!Y.s)return Promise.resolve(false);if(Y.busy){Y.again=true;return Y.busy}
+ return Y.busy=(async()=>{account();let ok=false;try{do{Y.again=false;await syncRun()}while(Y.again);Y.err='';Y.at=Date.now();ok=true}catch(e){Y.err=e.c||'server';if(Y.err==='auth')if(!sess.get())Y.s=null;if(!e.c)console.error(e)}
+  Y.busy=null;account();if(ok&&[...Y.m].some(([q,m])=>!q.startsWith('ph:')&&m.u!==m.s))kick();return ok})()}
+const ERR={offline:'Tidak ada koneksi ke penyimpanan online. Perubahan aman di browser ini dan dikirim nanti.',setup:'Tabel di Supabase belum dibuat. Jalankan SQL-nya dulu.',auth:'Sesi berakhir. Masuk lagi supaya tersinkron.',server:'Penyimpanan online bermasalah. Akan dicoba lagi.'};
+function account(){$('acc').hidden=!Y.on;if(!Y.on)return;const s=Y.s;$('ain').hidden=!!s;$('aon').hidden=!s;$('aem').textContent=s?.email||'';
+ $('ast').textContent=Y.err?ERR[Y.err]:!s?'Masuk supaya proyekmu sama di laptop dan HP.':Y.busy?'Menyinkronkan…':Y.at?'Tersinkron pukul '+new Date(Y.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';$('asy').disabled=!!Y.busy;
+ $('pw').textContent=s?'Tersimpan online di akunmu, bisa dibuka dari perangkat lain.':'Tersimpan di browser ini saja.'}
+const signIn=()=>{$('lge').textContent='';$('lgp').value='';if(!$('lg').open)$('lg').showModal();$('lgm').focus()};
+$('ain').onclick=signIn;$('lgx').onclick=()=>$('lg').close();$('asy').onclick=()=>syncNow();
+$('lgf').onsubmit=async e=>{e.preventDefault();const b=$('lgo');b.disabled=true;$('lge').textContent='';try{const s=await auth('password',{email:$('lgm').value.trim(),password:$('lgp').value});sess.set(s);Y.err='';$('lgp').value='';$('lg').close();account();if(await syncNow())toast('Sudah masuk. Proyekmu tersinkron.')}
+ catch(x){$('lge').textContent=x.c==='offline'?'Tidak ada koneksi. Coba lagi.':x.status===429?'Terlalu sering mencoba. Tunggu sebentar.':x.message==='email_not_confirmed'?'Email ini belum dikonfirmasi di Supabase.':x.status===400?'Email atau password salah.':'Belum bisa masuk. Coba lagi sebentar.'}finally{b.disabled=false}};
+$('aou').onclick=async()=>{const s=Y.s;if(Y.err!=='auth')await syncNow();clearTimeout(Y.t);sess.set(null);Y.err='';account();toast('Sudah keluar. Salinan proyek tetap ada di browser ini.');if(s)req('/auth/v1/logout?scope=local',{method:'POST'},s.at).catch(()=>{})};
+async function cloudBoot(){if(!Y.on)return;for(const v of await tx('kv','readonly',o=>o.getAll())||[])if(v?.k&&v.id==='m:'+v.k&&!Y.m.has(v.k))Y.m.set(v.k,{u:v.u,s:v.s,x:v.x});Y.s=sess.get();account();if(Y.s)await syncNow();else signIn();
+ document.addEventListener('visibilitychange',()=>!document.hidden&&kick(100));addEventListener('online',()=>kick(100));addEventListener('storage',e=>{if(e.key==='ench_sb'){Y.s=sess.get();account();kick(100)}});setInterval(()=>!document.hidden&&kick(0),60000)}
 
 /* ---------- cloud (saat dibuka di Claude) ---------- */
 const C={db:null,user:null,assets:null,dl:null,id:null,ready:false};let projects=[],myIcons=[];
@@ -194,7 +260,7 @@ const priv=()=>C.db.collection('data/users/'+C.id),pdoc=()=>C.db.doc('data/users
 function pref(){pfT++;put('kv','prefs',PF);if(C.ready&&C.pf)pdoc().set(clone(PF)).catch(()=>{})}
 async function boot(){
  let p0;[projects,myIcons,p0]=await Promise.all([all('pr'),all('ic'),get('kv','prefs')]);if(p0&&!pfT){Object.assign(PF,p0);cur=conv(cur);M.c=conv(M.c)}sync();
- if(!window.claude?.use)return;
+ if(!window.claude?.use)return cloudBoot();
  const use=n=>window.claude.use(n).catch(()=>null);use('downloads').then(d=>C.dl=d);
  [C.db,C.user]=await Promise.all([use('db'),use('user')]);
  if(!await C.user?.canEdit().catch(()=>false))return;
@@ -212,14 +278,16 @@ const tcache=new Map();
 async function thumbFor(p,im){const k=p.id+p.updated;let u=p.thumb||tcache.get(k);if(!u){try{const s=JSON.parse(p.data);await Promise.all([loadPhotos(s),bgReady(s)]);u=thumb(s)}catch{return}tcache.set(k,u)}im.src=u}
 async function store(p){if(C.ready){const big=p.data.length+(p.thumb||'').length>24e4;await priv().doc(p.id).set({name:p.name,updated:p.updated,data:p.data,...(p.thumb&&!big?{thumb:p.thumb}:{})})}else{await put('pr',p.id,p);projects=[...projects.filter(q=>q.id!==p.id),p]}}
 let saving=false;
-async function save(){const b=$('save');b.disabled=true;saving=true;$('sv').textContent='Menyimpan…';let where='di browser ini',ok=true;
+async function save(){const b=$('save'),z=Y.on&&projects.find(p=>p.id===S.id);
+ if(z&&ver0!==undefined&&z.updated!==ver0&&z.data!==JSON.stringify(S)){S.id=uid();S.name=(S.name+' (2)').slice(0,60);last=JSON.stringify(S);ver0=undefined;toast('Proyek ini sudah diubah di perangkat lain. Versimu disimpan sebagai salinan.')}
+ b.disabled=true;saving=true;$('sv').textContent='Menyimpan…';let where='di browser ini',ok=true;
  try{const nowUsed=clone(S);
   if(C.ready){let lost=false;for(const o of S.objs)if(o.t==='photo'&&o.src&&!o.asset){const bl=await get('ph',o.src);if(bl&&C.assets)try{o.asset=(await C.assets.upload(bl)).id}catch{lost=true}else lost=true}
    last=JSON.stringify(S);if(last.length>24e4)throw 0;await store({id:S.id,name:S.name,updated:Date.now(),data:last,thumb:thumb(S)});where='online';if(lost)toast('Proyek tersimpan online, tapi fotonya baru ada di browser ini.')}
   else await put('pr',S.id,{id:S.id,name:nowUsed.name,updated:Date.now(),data:JSON.stringify(nowUsed),thumb:thumb(nowUsed)})}
  catch{ok=!!await put('pr',S.id,{id:S.id,name:S.name,updated:Date.now(),data:JSON.stringify(S),thumb:thumb(S)})||true;where='di browser ini';if(C.ready)toast('Gagal menyimpan online. Proyek disimpan di browser ini.')}
- if(where!=='online')projects=[...projects.filter(p=>p.id!==S.id),mem.pr[S.id]];dirty=false;flush();b.disabled=false;saving=false;sync();$('sv').textContent='Tersimpan '+where}
-function load(s,msg){S=s;sel=null;SB=null;hist=[];fut=[];last=JSON.stringify(S);dirty=false;later();loadPhotos();sync();if(msg)toast(msg)}
+ if(where!=='online')projects=[...projects.filter(p=>p.id!==S.id),mem.pr[S.id]];dirty=false;ver0=projects.find(p=>p.id===S.id)?.updated;flush();b.disabled=false;saving=false;sync();if(Y.s){$('sv').textContent='Menyimpan…';const g=await syncNow();if(!dirty&&!saving)$('sv').textContent=g?'Tersimpan online':'Tersimpan di browser ini. Online menyusul.'}else $('sv').textContent='Tersimpan '+where}
+function load(s,msg){S=s;sel=null;SB=null;hist=[];fut=[];last=JSON.stringify(S);dirty=false;ver0=projects.find(p=>p.id===S.id)?.updated;later();loadPhotos();sync();if(msg)toast(msg)}
 
 /* ---------- toast ---------- */
 let tt;function toast(m,lab,fn){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!lab;b.textContent=lab||'';b.onclick=()=>{t.hidden=true;fn()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,lab?9000:4500)}
@@ -473,7 +541,7 @@ function sync(){draw();const o=obj(),D=dim(),tx=o?.t==='text'?o:null;
   $('favs').innerHTML='<h3>Favorit</h3>'+(mine(PF.fav).length?'<div>'+mine(PF.fav).map(c=>dbtn(c)).join('')+'</div>':'<p class="mute">Pilih warna, lalu klik bintang di atas.</p>');$('recs').innerHTML=mine(PF.rec).length?'<h3>Baru dipakai</h3><div>'+mine(PF.rec).map(c=>dbtn(c)).join('')+'</div>':'';$('q').style.marginTop='16px';
   $('slots').innerHTML=o?.pal?`<p class="mute">Mengubah warna ${o.t==='text'?'teks':'ikon'} terpilih${o.pal.length>1?'. Pilih warna yang mau diganti:':'.'}</p>`+(o.pal.length>1?'<div class="row">'+o.pal.map((c,i)=>`<button data-s="${i}" aria-pressed="${i===Math.min(slot,o.pal.length-1)}"><span class="sw" style="background:${HEX[c]};vertical-align:middle"></span> ${esc(num0(c))}</button>`).join('')+'</div>':''):'<p class="mute">Warna aktif untuk mewarnai kotak dan teks baru:</p>';
   $('used').innerHTML=cn.length?'<h3>Dipakai di desain ini</h3>'+cn.map(([c,k])=>`<div style="display:flex;align-items:center;margin-bottom:6px;gap:10px"><span style="flex:0 0 54px;display:grid">${dbtn(c)}</span><span style="flex:1">${esc(lb(c))}<br><small>${esc(info(c))}</small><br><small>${k} jahitan</small></span></div>`).join(''):'';dmcList()}
- lib();if(tab==='proyek'){$('pw').textContent=C.ready?'Tersimpan online di akunmu, bisa dibuka dari perangkat lain.':'Tersimpan di browser ini saja.';list()}}
+ lib();if(tab==='proyek'){$('pw').textContent=C.ready||Y.s?'Tersimpan online di akunmu, bisa dibuka dari perangkat lain.':'Tersimpan di browser ini saja.';account();list()}}
 
 /* ---------- pointer ---------- */
 const cv=$('cv');let op=null;const pts=new Map();
@@ -628,6 +696,6 @@ $('lang').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;window.X
 S=blank();last=JSON.stringify(S);sync();
 /* draf yang isinya masih contoh bawaan lama tidak dibuka lagi */
 const bare=s=>JSON.stringify([s.size,s.land,s.paint,s.objs.map(o=>({...o,id:0}))]),isSample=s=>/^(Contoh|Example): /.test(s.name)&&bare(s)===bare(sample());
-(async()=>{const w=await get('kv','wm');if(w)wmText=w.t;const d=await get('kv','draft');if(d?.S&&last===JSON.stringify(S)&&!isSample(d.S)){S=d.S;cur=d.cur||cur;last=JSON.stringify(S);loadPhotos();sync()}boot()})();
+(async()=>{const w=await get('kv','wm');if(w)wmText=w.t;const d=await get('kv','draft');if(d?.S&&last===JSON.stringify(S)&&!isSample(d.S)){S=d.S;cur=d.cur||cur;ver0=d.base;dirty=!!d.dirty;last=JSON.stringify(S);loadPhotos();sync()}boot()})();
 window.__t={png,pdf,OPT,PF,get S(){return S}};
 }

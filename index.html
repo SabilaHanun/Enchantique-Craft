@@ -67,6 +67,7 @@ main{flex:1;display:grid;grid-template-columns:82px 316px minmax(0,1fr);min-heig
 
 <div data-p="kanvas"><h2>Kanvas</h2>
 <label class="f">Ukuran<select id="size"></select></label>
+<small id="szn" hidden>Kotaknya kecil, jadi khusus untuk gambar, bukan untuk dijahit. Sisakan ruang di atas dan bawah, karena bisa tertutup jam atau tombol.</small>
 <div class="row"><button id="land">Landscape</button><button id="port">Portrait</button></div>
 <label class="f">Ukuran kotak<select id="cell"></select></label>
 <small>Ukuran font, ikon, dan gambar mengikuti ukuran kotak.</small>
@@ -149,7 +150,7 @@ dialog{border:0;border-radius:18px;background:var(--cream);color:var(--ink);padd
 #dg{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px}#dg h3{margin:14px 0 4px}#dg h3:first-child{margin-top:0}#dg .seg{display:flex}#dg .seg button{flex:1;padding:6px 8px}#dg label.c{min-height:36px}
 #pv{background:#f3dfe2;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:14px;align-items:safe center;overflow:auto;height:min(62vh,600px)}#pv figure{margin:0;display:grid;gap:4px;justify-items:center;max-width:100%}#pv.z figure{max-width:none}#pv canvas{cursor:zoom-in}#pv.z canvas{cursor:zoom-out;max-width:none}#pv canvas{height:auto;background:#fff;box-shadow:0 2px 10px #7c2a3833}#pv figcaption{font-size:16px;text-align:center}
 #da{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-22px;background:var(--cream);padding:12px 0;margin-bottom:-14px}
-#lg{width:min(400px,calc(100vw - 32px));padding:22px}#lg input{width:100%;font-size:16px}#lge{color:#a3243b;margin:4px 0 12px}#lge:empty{display:none}#lg .row{display:flex;gap:10px;margin-top:14px}#lg .row button{flex:1;min-height:44px}#acc{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px}#acc[hidden]{display:none}#acc b{display:block;overflow-wrap:anywhere}#acc b:empty{display:none}#acc small{display:block;margin:2px 0 10px}#acc .row{margin:0}#ask{width:min(380px,calc(100vw - 32px));padding:22px}#ask p{margin:8px 0 18px;overflow-wrap:anywhere}#ask b{display:block}#ask b:empty{display:none}#ask .row{display:flex;gap:10px}#ask .row button{flex:1;min-height:44px}
+#lg{width:min(400px,calc(100vw - 32px));padding:22px}#lg input{width:100%;font-size:16px}#lge{color:#a3243b;margin:4px 0 12px}#lge:empty{display:none}#lg .row{display:flex;gap:10px;margin-top:14px}#lg .row button{flex:1;min-height:44px}#acc{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px}#acc[hidden]{display:none}#acc b{display:block;overflow-wrap:anywhere}#acc b:empty{display:none}#acc small{display:block;margin:2px 0 10px}#acc .row{margin:0}.c[hidden],#oPp[hidden],#oBz[hidden],#dmode button[hidden],#xd[hidden],#szn[hidden]{display:none}#szn{display:block;margin:0 0 12px}#ask{width:min(380px,calc(100vw - 32px));padding:22px}#ask p{margin:8px 0 18px;overflow-wrap:anywhere}#ask b{display:block}#ask b:empty{display:none}#ask .row{display:flex;gap:10px}#ask .row button{flex:1;min-height:44px}
 @media(max-width:760px){dialog{padding:14px}#dg{grid-template-columns:minmax(0,1fr);gap:12px}#pv{height:44vh;order:-1}#da{position:sticky;bottom:-14px;background:var(--cream);padding:8px 0;margin:6px 0 -14px}#da button{flex:1}#da #dc{flex:0 0 auto}}
 #mg{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px}#ml{display:flex;flex-direction:column;min-height:0}#mt{border:1px solid var(--line);border-radius:12px 12px 0 0}#mw{flex:1;height:min(58vh,520px);background:#f3dfe2;border-radius:0 0 12px 12px;display:grid;overflow:auto;padding:10px}#mc{margin:auto;display:block;background:#fff;touch-action:none;cursor:crosshair;box-shadow:0 2px 10px #7c2a3833}
 #mr{max-height:min(66vh,590px);overflow:auto;padding:0 4px 4px}#mcur{display:flex;gap:10px;align-items:center;margin-bottom:8px}.cs{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}.cs .d{min-height:36px}#ms{margin:10px 0 8px}#ma{max-height:128px;overflow:auto;padding:4px;margin-bottom:8px}#mr .ps{margin-top:10px}#mp{min-height:44px}#mp canvas{max-width:100%;max-height:110px;display:block}
@@ -164,7 +165,7 @@ dialog{border:0;border-radius:18px;background:var(--cream);color:var(--ink);padd
 <div id="dg"><div id="opt">
 <h3>Yang diunduh</h3><div id="dmode"><button data-m="pola">Pola</button><button data-m="preview">Preview</button><button data-m="foto">Foto saja</button><button data-m="latar">Latar saja</button></div>
 <div id="oF" hidden><p class="mute" id="ofn" style="margin-top:12px"></p></div>
-<div id="oL" hidden><h3>Ukuran kertas</h3><div class="seg" id="bsz"><button data-s="A4">A4</button><button data-s="A5">A5</button><button data-s="A6">A6</button></div>
+<div id="oL" hidden><div id="oBz"><h3>Ukuran kertas</h3><div class="seg" id="bsz"><button data-s="A4">A4</button><button data-s="A5">A5</button><button data-s="A6">A6</button></div></div>
 <label class="c" id="bcl"><input type="checkbox" id="bct">Garis gunting ukuran kanvas</label><p class="mute" id="oln" style="margin-top:8px"></p></div>
 <div id="oP"><h3>Tampilan</h3><div class="seg"><button data-x="view" data-y="k"><svg class="i"><path d="M3 3h14v14H3zM10 3v14M3 10h14"/></svg>Kotak</button><button data-x="view" data-y="x"><svg class="i"><path stroke-width="3" d="M4 4l12 12M16 4 4 16"/></svg>Silang</button></div>
 <h3>Foto</h3><div class="seg"><button data-x="photo" data-y="1">Dengan foto</button><button data-x="photo" data-y="0">Tanpa foto</button></div><small id="pn"></small>
@@ -175,8 +176,8 @@ dialog{border:0;border-radius:18px;background:var(--cream);color:var(--ink);padd
 <label class="c"><input type="checkbox" data-w="list">Halaman warna benang</label>
 <label class="c"><input type="checkbox" data-w="wm">Watermark</label>
 <label class="f" id="wmf">Tulisan watermark<input id="wmt" maxlength="40"></label>
-<h3>Ukuran kertas</h3><select id="pp" aria-label="Ukuran kertas"><option value="a4">A4 (21 × 29,7 cm)</option><option value="letter">US Letter (21,6 × 27,9 cm)</option><option value="fit"></option></select>
-<small id="ppn"></small></div></div>
+<div id="oPp"><h3>Ukuran kertas</h3><select id="pp" aria-label="Ukuran kertas"><option value="a4">A4 (21 × 29,7 cm)</option><option value="letter">US Letter (21,6 × 27,9 cm)</option><option value="fit"></option></select>
+<small id="ppn"></small></div></div></div>
 <div id="pv" tabindex="0" aria-label="Preview hasil unduhan"></div></div>
 <div id="dm" class="warn" role="status" hidden style="margin:12px 0 0"></div>
 <div id="da"><button id="dc">Tutup</button><button class="pri" id="xp">Simpan PNG</button><button class="pri" id="xd">Simpan PDF</button></div></dialog>

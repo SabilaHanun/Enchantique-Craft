@@ -89,7 +89,9 @@ main{flex:1;display:grid;grid-template-columns:82px 316px minmax(0,1fr);min-heig
 <div id="frw" hidden><h3>Bingkai</h3><div id="fr"></div><div id="frb" hidden><p class="mute">Warna pinggiran</p><div id="frs"></div><label class="f">Warna lain<input type="color" id="frc"></label><label class="f">Lebar pinggiran<input type="range" id="frt" min=".4" max="2.4" step=".1"></label></div></div>
 <h3>Filter</h3><p class="mute" id="fln">Unggah foto dulu untuk memilih filter.</p>
 <div id="flw"><p class="mute">Gaya photobooth. Foto asli tetap tersimpan, jadi filter bisa diganti kapan saja.</p><div id="fl"></div>
-<label class="f" id="flsf"><span>Kekuatan filter:</span> <span id="flv"></span><input type="range" id="fls" min="10" max="100" step="5"></label></div></div></div>
+<label class="f" id="flsf"><span>Kekuatan filter:</span> <span id="flv"></span><input type="range" id="fls" min="10" max="100" step="5"></label>
+<h3>Sensor</h3><p class="mute">Isi foto diblur untuk konten. Bingkai, teks, dan ikon tetap jelas.</p><div class="row" id="snw"><button data-sn="0">Tanpa sensor</button><button data-sn="1">Blur foto</button></div>
+<label class="f" id="snf"><span>Kekuatan sensor:</span> <span id="snv"></span><input type="range" id="sns" min="10" max="100" step="5"></label><div class="row"><button id="sna" hidden></button></div></div></div></div>
 
 <div data-p="teks"><h2 id="tt">Teks</h2>
 <label class="f"><span id="ttl">Ketik di sini</span><textarea id="txt" rows="3" placeholder="mis. happy birthday"></textarea></label>
@@ -200,6 +202,6 @@ dialog{border:0;border-radius:18px;background:var(--cream);color:var(--ink);padd
 <dialog id="ask" role="alertdialog" aria-labelledby="askh" aria-describedby="askp"><h2 id="askh">Yakin mau dihapus?</h2><p id="askp"><b id="askn" data-u></b><span id="askt"></span></p><div class="row"><button id="askx" autofocus>Tidak</button><button class="pri" id="asky">Ya, hapus</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
 <script src="data.js?v=00e605f2"></script>
-<script src="lang.js?v=f2fc2c10"></script>
-<script src="app.js?v=bf5066b4"></script>
+<script src="lang.js?v=93301d24"></script>
+<script src="app.js?v=02286c86"></script>
 </body></html>

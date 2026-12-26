@@ -866,7 +866,7 @@ function pages(o){if(MODE==='foto')return photoPages();if(MODE==='latar')return[
 function raster(p,k){const c=document.createElement('canvas');c.width=Math.round(p.W*k);c.height=Math.round(p.H*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';p.draw(onCanvas(g,k));return c}
 async function flat(o=OPT){await Promise.all([popFont(),bgReady()]);const p=pages(o)[0];return jpg({...p,dpi:Math.round(EK()*25.4),k:EK()})}
 async function png(o=OPT){await Promise.all([popFont(),bgReady()]);const r=[];for(const p of pages(o))r.push(await new Promise(q=>raster(p,EK()).toBlob(q,'image/png')));return r}
-async function pdf(o=OPT){await Promise.all([bgReady(),js('jspdf.umd.min.js'),js('pdffont.js')]);const P=isP()?pages(o):await only(),or=p=>p.W>p.H?'l':'p',d=new window.jspdf.jsPDF({unit:'mm',format:[P[0].W,P[0].H],orientation:or(P[0]),compress:true});
+async function pdf(o=OPT){await Promise.all([bgReady(),js('jspdf.umd.min.js'),js('pdffont.js')]);const P=isP()?pages(o):await only(),or=p=>p.W>p.H?'l':'p',d=new window.jspdf.jsPDF({unit:'mm',format:[P[0].W,P[0].H],orientation:or(P[0]),compress:true});d.viewerPreferences({PrintScaling:'None'});
  for(const[k,s]of[['r','normal'],['b','bold']]){d.addFileToVFS('p'+k+'.ttf',XSF[k]);d.addFont('p'+k+'.ttf','Poppins',s)}
  const A=onPdf(d);P.forEach((p,i)=>{if(i)d.addPage([p.W,p.H],or(p));p.draw(A)});return d.output('blob')}
 

@@ -241,7 +241,7 @@ async function loadPhotos(s=S){for(const o of s.objs)if(o.t==='photo'&&o.src&&!i
 /* ---------- sinkron Supabase (di web sendiri, bukan di Claude) ----------
    Data di browser tetap yang utama; tiap proyek/ikon/setelan punya catatan {u: diubah, s: terakhir sama dengan online, x: dihapus}. */
 const XC={url:'https://qrcciypnpxjhzdcxjlgu.supabase.co',key:'sb_publishable_qEUkbb2zjQeCpTO_seUd6w_65pWG-rB'};
-const Y={on:!window.claude&&!/^(localhost|127\.)/.test(location.hostname),s:null,m:new Map(),busy:null,again:false,err:'',at:0,t:0};
+const Y={on:!window.claude&&!/^(localhost|127\.)/.test(location.hostname),s:null,m:new Map(),busy:null,again:false,err:'',at:0,t:0,day:864e5,cl:0};
 const rawPut=(s,k,v)=>{v=s==='ph'?v:clone(v);mem[s][k]=v;return tx(s,'readwrite',o=>o.put(v,k))},rawDel=(s,k)=>{delete mem[s][k];return tx(s,'readwrite',o=>o.delete(k))};
 const synced=(s,k)=>s==='pr'||s==='ic'||(s==='kv'&&(k==='prefs'||k==='wm'));
 const keep=(k,m)=>{Y.m.set(k,m);return tx('kv','readwrite',o=>o.put({...m,id:'m:'+k,k},'m:'+k))},forget=k=>{Y.m.delete(k);return tx('kv','readwrite',o=>o.delete('m:'+k))};
@@ -279,6 +279,15 @@ async function clash(q,r){const m=Y.m.get(q),v=m.x?null:await locGet(q);
  if(r.kind==='pr'){if(v.data===r.data.data)return takeOne(r);const mine=(v.updated||0)>(r.data.updated||0),L=mine?r.data:v,d=JSON.parse(L.data);d.id=uid();d.name=(d.name+' (2)').slice(0,60);const c={...L,id:d.id,name:d.name,data:JSON.stringify(d)};await put('pr',c.id,c);projects.push(c);toast('Proyek ini diubah di dua perangkat. Dua-duanya disimpan.');return mine?pushOne(q):takeOne(r)}
  if(r.id==='prefs'&&r.kind==='kv'&&m.s===undefined){const a=clone(r.data);for(const k of['fav','rec','hide','bhide'])PF[k]=[...new Set([...(PF[k]||[]),...(a[k]||[])])];PF.rec=PF.rec.slice(0,12);PF.names={...a.names,...PF.names};PF.bgs=[...PF.bgs,...(a.bgs||[]).filter(g=>!PF.bgs.some(v=>v.id===g.id))];for(const k of['cats','gcats'])PF[k]=[...PF[k],...(a[k]||[]).filter(g=>!PF[k].some(v=>v.id===g.id))];PF.icat={...a.icat,...PF.icat};await rawPut('kv','prefs',PF);return pushOne(q)}
  return m.u>r.updated?pushOne(q):takeOne(r)}
+/* foto online yang tidak dipakai proyek, latar, atau kanvas mana pun selama 24 jam dihapus. Yang ternyata masih dipakai tapi tidak ada online diunggah ulang */
+async function photoClean(R){if(Date.now()-Y.cl<36e5)return;Y.cl=Date.now();
+ const P=await all('pr'),K=await get('kv','prefs'),ids=new Set(P.map(p=>p.id));for(const r of R.values())if(!r.deleted&&(r.kind==='pr'&&!ids.has(r.id)||r.kind==='kv'&&r.id==='prefs'&&!K))return;
+ const need=new Set([...P.flatMap(p=>srcs('pr',p)),...srcs('kv',K),...srcs('kv',PF)]),use=new Set(need);for(const d of[JSON.stringify(S),...hist,...fut])if(d)srcs('pr',{data:d}).forEach(k=>use.add(k));
+ const J={'Content-Type':'application/json'},F=[];for(let i=0;;i+=1000){const a=await(await api('/storage/v1/object/list/photos',{method:'POST',headers:J,body:JSON.stringify({prefix:Y.s.uid,limit:1000,offset:i,sortBy:{column:'name',order:'asc'}})})).json();F.push(...a.filter(f=>f.id));if(a.length<1000)break}
+ const on=new Set(F.map(f=>f.name));for(const k of need)if(!on.has(k)&&(mem.ph[k]??await tx('ph','readonly',o=>o.get(k)))){await forget('ph:'+k);await photoUp(k)}
+ const old=(await tx('kv','readonly',o=>o.get('m-orph')))?.o||{},o={},now=Date.now(),X=[];for(const f of F){if(use.has(f.name))continue;const t=o[f.name]=old[f.name]||now;if(now-t>=Y.day&&now-Date.parse(f.updated_at||f.created_at)>=Y.day)X.push(f.name)}
+ for(let i=0;i<X.length;i+=100){const d=await(await api('/storage/v1/object/photos',{method:'DELETE',headers:J,body:JSON.stringify({prefixes:X.slice(i,i+100).map(k=>Y.s.uid+'/'+k)})})).json();for(const f of d){const k=f.name.split('/').pop();delete o[k];await forget('ph:'+k)}}
+ await tx('kv','readwrite',s=>s.put({id:'m-orph',o},'m-orph'))}
 async function syncRun(){await token();const me=await tx('kv','readonly',o=>o.get('m-uid'));
  if(me!==Y.s.uid){for(const[q,m]of[...Y.m])q.startsWith('ph:')||m.x?await forget(q):await keep(q,{...m,s:undefined});await tx('kv','readwrite',o=>o.put(Y.s.uid,'m-uid'))}
  const R=new Map();for(let i=0;;i+=1000){const a=await(await api('/rest/v1/items?select=kind,id,updated,deleted&order=kind,id&limit=1000&offset='+i)).json();a.forEach(r=>R.set(r.kind+':'+r.id,r));if(a.length<1000)break}
@@ -289,7 +298,7 @@ async function syncRun(){await token();const me=await tx('kv','readonly',o=>o.ge
  for(let i=0;i<want.length;i+=10)for(const kd of['pr','ic','kv']){const w=want.slice(i,i+10).filter(r=>r.kind===kd);if(!w.length)continue;
   const rows=await(await api('/rest/v1/items?select=kind,id,data,updated,deleted&kind=eq.'+kd+'&id=in.('+encodeURIComponent(w.map(r=>'"'+r.id+'"').join(','))+')')).json();
   for(const r of rows){const m=Y.m.get(kd+':'+r.id);if(m&&m.u!==m.s)await clash(kd+':'+r.id,r);else await takeOne(r)}}
- for(const q of push)await pushOne(q);if(want.length){bgk=null;sync()}loadPhotos()}
+ for(const q of push)await pushOne(q);if(want.length){bgk=null;sync()}loadPhotos();await photoClean(R).catch(e=>console.warn('photoClean',e))}
 function syncNow(){clearTimeout(Y.t);if(!Y.on||!Y.s)return Promise.resolve(false);if(Y.busy){Y.again=true;return Y.busy}
  return Y.busy=(async()=>{account();let ok=false;try{do{Y.again=false;await syncRun()}while(Y.again);Y.err='';Y.at=Date.now();ok=true}catch(e){Y.err=e.c||'server';if(Y.err==='auth')if(!sess.get())Y.s=null;if(!e.c)console.error(e)}
   Y.busy=null;account();if(ok&&[...Y.m].some(([q,m])=>!q.startsWith('ph:')&&m.u!==m.s))kick();return ok})()}
@@ -373,7 +382,7 @@ $('ob').onclick=e=>{const b=e.target.closest('button'),o=obj();if(b?.id==='sall'
 let askR=null;/* true hanya kalau tombol Ya dipencet; Escape, klik di luar, dan Tidak berarti batal */
 function ask(m,n=''){if(askR)return Promise.resolve(false);$('askn').textContent=n;$('askt').textContent=m;$('ask').returnValue='';$('ask').showModal();$('askx').focus();return new Promise(r=>askR=r)}
 $('ask').addEventListener('close',()=>{const r=askR;askR=null;r?.($('ask').returnValue==='ya')});$('askx').onclick=()=>$('ask').close('');$('asky').onclick=()=>$('ask').close('ya');$('ask').addEventListener('click',e=>{if(e.target!==$('ask'))return;const r=$('ask').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('ask').close('')});
-async function remove(){const o=obj(),B=SB;if(!o&&!SB)return;if(!await ask(!o?SB.ids.length?'Semua yang dipilih akan dihapus dari kanvas.':'Kotak yang dipilih akan dihapus dari kanvas.':o.t==='photo'?'Foto ini akan dihapus dari kanvas.':o.t==='text'?'Teks ini akan dihapus dari kanvas.':'Gambar ini akan dihapus dari kanvas.'))return;if(o)sel=o.id;else SB=B;if(SB&&!sel){for(const k in SB.m)delete S.paint[k];const I=SB.ids;S.objs=S.objs.filter(o=>!I.includes(o.id));SB=null;act();toast('Dihapus.','Urungkan',()=>go(hist,fut));return}if(!sel)return;S.objs=S.objs.filter(o=>o.id!==sel);sel=null;act();toast('Dihapus.','Urungkan',()=>go(hist,fut))}
+function remove(){if(!obj()&&!SB)return;if(SB&&!sel){for(const k in SB.m)delete S.paint[k];const I=SB.ids;S.objs=S.objs.filter(o=>!I.includes(o.id));SB=null;act();toast('Dihapus.','Urungkan',()=>go(hist,fut));return}if(!sel)return;S.objs=S.objs.filter(o=>o.id!==sel);sel=null;act();toast('Dihapus.','Urungkan',()=>go(hist,fut))}
 $('undo').onclick=()=>go(hist,fut);$('redo').onclick=()=>go(fut,hist);$('save').onclick=save;
 $('pname').onchange=e=>{S.name=e.target.value.trim()||tr('Proyek tanpa nama');act()};
 

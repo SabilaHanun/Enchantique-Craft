@@ -231,7 +231,8 @@ const mem={ph:{},pr:{},kv:{},ic:{}};let idb;
 const open=()=>idb||(idb=new Promise(r=>{try{const q=indexedDB.open('enchantique',1);q.onupgradeneeded=()=>Object.keys(mem).forEach(s=>q.result.createObjectStore(s));q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null)}catch{r(null)}}));
 async function tx(s,m,f){const d=await open();if(!d)return;return new Promise(r=>{try{const t=d.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>r(q.result);t.onerror=t.onabort=()=>r()}catch{r()}})}
 const put=(s,k,v)=>{mark(s,k);return rawPut(s,k,v)};
-const get=async(s,k)=>mem[s][k]??await tx(s,'readonly',o=>o.get(k))??(s==='ph'?await photoDown(k):undefined);
+const DUM={'d:couple1':'dummy/couple1.jpg','d:couple2':'dummy/couple2.jpg'},isD=o=>!!o?.src?.startsWith('d:');
+const get=async(s,k)=>s==='ph'&&DUM[k]?fetch(DUM[k]).then(r=>r.ok?r.blob():undefined).catch(()=>{}):mem[s][k]??await tx(s,'readonly',o=>o.get(k))??(s==='ph'?await photoDown(k):undefined);
 const del=(s,k)=>{mark(s,k,true);return rawDel(s,k)};
 const all=async s=>{const v=await tx(s,'readonly',o=>o.getAll())||[],m=new Map(v.map(x=>[x.id,x]));Object.values(mem[s]).forEach(x=>m.set(x.id,x));return[...m.values()]};
 
@@ -262,7 +263,7 @@ const phPath=k=>'/storage/v1/object/photos/'+Y.s.uid+'/'+encodeURIComponent(k);
 async function photoDown(k){if(!Y.on||!Y.s)return;try{const b=await(await api(phPath(k).replace('/object/','/object/authenticated/'))).blob();await rawPut('ph',k,b);keep('ph:'+k,{u:1,s:1});return b}catch{return}}
 async function photoUp(k){if(Y.m.get('ph:'+k))return;const b=mem.ph[k]??await tx('ph','readonly',o=>o.get(k));if(!b)return;await api(phPath(k),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg','x-upsert':'true'},body:b});keep('ph:'+k,{u:1,s:1})}
 const locGet=q=>{const[s,k]=[q.slice(0,2),q.slice(3)];return s==='ph'?null:get(s,k)};
-const srcs=(s,v)=>{if(!v)return[];if(s==='pr'){const d=JSON.parse(v.data);return[...d.objs.filter(o=>o.t==='photo'&&o.src).map(o=>o.src),...(d.bgd?.src?[d.bgd.src]:[])]}return(v.bgs||[]).filter(b=>b.src).map(b=>b.src)};
+const srcs=(s,v)=>{if(!v)return[];if(s==='pr'){const d=JSON.parse(v.data);return[...d.objs.filter(o=>o.t==='photo').flatMap(o=>[o.src,o.real?.src]).filter(k=>k&&!DUM[k]),...(d.bgd?.src?[d.bgd.src]:[])]}return(v.bgs||[]).filter(b=>b.src).map(b=>b.src)};
 async function pushOne(q){const m=Y.m.get(q);if(!m)return;const s=q.slice(0,2),k=q.slice(3),v=m.x?null:await locGet(q);if(!m.x&&!v){forget(q);return}
  for(const k of srcs(s,v))await photoUp(k);
  await api('/rest/v1/items?on_conflict=user_id,kind,id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:Y.s.uid,kind:s,id:k,data:v,updated:m.u,deleted:!!m.x})});
@@ -327,7 +328,7 @@ async function boot(){
  if(!await C.user?.canEdit().catch(()=>false))return;
  C.assets=await use('assets');C.id=await C.user.id().catch(()=>null);
  if(C.db&&C.id){C.ready=true;const bad=()=>{C.ready=false;toast('Penyimpanan online terputus. Proyek disimpan di browser ini dulu.');sync()};
-  priv().onSnapshot(s=>{projects=s.docs.map(d=>({...d.data(),id:d.id}));list()},bad);
+  priv().onSnapshot(s=>{projects=s.docs.map(d=>({...d.data(),id:d.id}));list();tlist()},bad);
   pdoc().get().then(s=>{C.pf=true;if(s.exists&&!pfT){Object.assign(PF,clone(s.data()));cur=conv(cur);M.c=conv(M.c);put('kv','prefs',PF);sync()}else if(pfT||PF.fav.length||PF.hide.length)pref()}).catch(()=>{});
   const loc=myIcons;C.db.collection('icons').onSnapshot(s=>{const c=s.docs.map(d=>({...d.data(),id:d.id}));myIcons=[...c,...loc.filter(l=>!c.some(x=>x.id===l.id))];lib()},()=>{});
   C.db.doc('settings/main').get().then(s=>{if(s.exists){wmText=s.data().wm||wmText;sync()}}).catch(()=>{})}
@@ -337,13 +338,13 @@ const withS=(s,f)=>{const o=S;S=s;try{return f()}finally{S=o}};
 function thumb(s){return withS(s,()=>{const D=dim(),k=340/Math.max(D.w,D.h),dp=DP,c=document.createElement('canvas');c.width=Math.round(D.w*k);c.height=Math.round(D.h*k);DP=1;try{render(c.getContext('2d'),k,{view:s.view,grid:false,ph:1})}finally{DP=dp}return c.toDataURL('image/jpeg',.72)})}
 const tcache=new Map();
 async function thumbFor(p,im){const k=p.id+p.updated;let u=p.thumb||tcache.get(k);if(!u){try{const s=JSON.parse(p.data);await Promise.all([loadPhotos(s),bgReady(s)]);u=thumb(s)}catch{return}tcache.set(k,u)}im.src=u}
-async function store(p){if(C.ready){const big=p.data.length+(p.thumb||'').length>24e4;await priv().doc(p.id).set({name:p.name,updated:p.updated,data:p.data,...(p.thumb&&!big?{thumb:p.thumb}:{})})}else{await put('pr',p.id,p);projects=[...projects.filter(q=>q.id!==p.id),p]}}
+async function store(p){if(C.ready){const big=p.data.length+(p.thumb||'').length>24e4;await priv().doc(p.id).set({name:p.name,updated:p.updated,data:p.data,...(p.tpl?{tpl:1}:{}),...(p.thumb&&!big?{thumb:p.thumb}:{})})}else{await put('pr',p.id,p);projects=[...projects.filter(q=>q.id!==p.id),p]}}
 let saving=false;
 async function save(){const b=$('save'),z=Y.on&&projects.find(p=>p.id===S.id);
  if(z&&ver0!==undefined&&z.updated!==ver0&&z.data!==JSON.stringify(S)){S.id=uid();S.name=(S.name+' (2)').slice(0,60);last=JSON.stringify(S);ver0=undefined;toast('Proyek ini sudah diubah di perangkat lain. Versimu disimpan sebagai salinan.')}
  b.disabled=true;saving=true;$('sv').textContent='Menyimpan…';let where='di browser ini',ok=true;
  try{const nowUsed=clone(S);
-  if(C.ready){let lost=false;for(const o of S.objs)if(o.t==='photo'&&o.src&&!o.asset){const bl=await get('ph',o.src);if(bl&&C.assets)try{o.asset=(await C.assets.upload(bl)).id}catch{lost=true}else lost=true}
+  if(C.ready){let lost=false;for(const o of S.objs)if(o.t==='photo'&&o.src&&!o.asset&&!isD(o)){const bl=await get('ph',o.src);if(bl&&C.assets)try{o.asset=(await C.assets.upload(bl)).id}catch{lost=true}else lost=true}
    last=JSON.stringify(S);if(last.length>24e4)throw 0;await store({id:S.id,name:S.name,updated:Date.now(),data:last,thumb:thumb(S)});where='online';if(lost)toast('Proyek tersimpan online, tapi fotonya baru ada di browser ini.')}
   else await put('pr',S.id,{id:S.id,name:nowUsed.name,updated:Date.now(),data:JSON.stringify(nowUsed),thumb:thumb(nowUsed)})}
  catch{ok=!!await put('pr',S.id,{id:S.id,name:S.name,updated:Date.now(),data:JSON.stringify(S),thumb:thumb(S)})||true;where='di browser ini';if(C.ready)toast('Gagal menyimpan online. Proyek disimpan di browser ini.')}
@@ -357,7 +358,7 @@ function toast(m,lab,fn){const t=$('toast'),b=t.lastElementChild;tHome();t.first
 /* ---------- static controls ---------- */
 const XI='<svg class="i" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg>';
 const svg=p=>`<svg class="i"><path d="${p}"/></svg>`;
-const TABS=[['kanvas','Kanvas','M3 3h14v14H3zM3 8h14M8 3v14'],['foto','Foto','M2 4h16v12H2zM2 14l5-5 4 4 2-2 5 4M13 7h.01'],['teks','Teks','M4 5V3h12v2M10 3v14M7 17h6'],['dekor','Dekorasi','M10 17S2 12 2 7a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5-8 10-8 10z'],['benang','Benang','M5 3h10M5 17h10M6 3v14M14 3v14M6 7l8 2M6 11l8 2'],['proyek','Proyek','M2 5h6l2 2h8v9H2z']];
+const TABS=[['kanvas','Kanvas','M3 3h14v14H3zM3 8h14M8 3v14'],['foto','Foto','M2 4h16v12H2zM2 14l5-5 4 4 2-2 5 4M13 7h.01'],['teks','Teks','M4 5V3h12v2M10 3v14M7 17h6'],['dekor','Dekorasi','M10 17S2 12 2 7a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5-8 10-8 10z'],['benang','Benang','M5 3h10M5 17h10M6 3v14M14 3v14M6 7l8 2M6 11l8 2'],['template','Template','M4 6h12v11H4zM6 3h8M8 10h4M8 13h4'],['proyek','Proyek','M2 5h6l2 2h8v9H2z']];
 $('tabs').innerHTML=TABS.map(([k,n,p])=>`<button role="tab" data-t="${k}">${svg(p)}${n}</button>`).join('');
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;$('panel').scrollTop=0;sync()}};
 const sizes=()=>{const E=Object.entries(SIZES),o=(k,t)=>`<option value="${k}">${t}</option>`;$('size').innerHTML=`<optgroup label="${tr('Untuk dicetak')}">${E.filter(([k])=>!PX[k]).map(([k,[w,h]])=>o(k,`${k} (${num(w/10)} × ${num(h/10)} cm)`)).join('')}</optgroup><optgroup label="${tr('Untuk layar')}">${E.filter(([k])=>PX[k]).map(([k,[w,h]])=>o(k,`${szN(k)} (${PX[k].w} × ${Math.round(PX[k].w*h/w)} px)`)).join('')}</optgroup>`};
@@ -449,7 +450,16 @@ $('phm').onchange=async e=>{const L=[...e.target.files];e.target.value='';for(co
 async function addPhoto(f,o){let c,hi;const u=URL.createObjectURL(f);try{c=await toCanvas(u,SPX);hi=await toCanvas(u,4000)}catch{toast('File ini tidak bisa dibaca. Pakai JPG atau PNG.');return}finally{URL.revokeObjectURL(u)}
  const id=uid();imgs.set(id,c);const bl=await new Promise(r=>hi.toBlob(r,'image/jpeg',.94));hi.width=0;put('ph',id,bl);if(o&&!S.objs.includes(o))o=S.objs.find(q=>q.id===o.id);
  const isNew=!o,nth=S.objs.filter(q=>q.t==='photo').length;if(!o){o={id:uid(),t:'photo',x:0,y:0,w:89,h:64,fit:'2R'};S.objs.push(o)}
- o.src=id;delete o.asset;delete o.cr;o.fx=o.fy=.5;const cx=o.x+o.w/2,cy=o.y+o.h/2;if(o.fit!=='C'&&!pola(o))orient(o,c.width>=c.height);o.x=cx-o.w/2;o.y=cy-o.h/2;if(isNew){alignObj(o,'c');alignObj(o,'m');const d=(nth%5)*7;o.x+=d;o.y+=d}SB=null;if(tool!=='move')tool='move';sel=o.id;act()}
+ const sw=isD(o);o.src=id;delete o.asset;delete o.cr;delete o.real;o.fx=o.fy=.5;const cx=o.x+o.w/2,cy=o.y+o.h/2;if(!sw&&o.fit!=='C'&&!pola(o))orient(o,c.width>=c.height);o.x=cx-o.w/2;o.y=cy-o.h/2;if(isNew){alignObj(o,'c');alignObj(o,'m');const d=(nth%5)*7;o.x+=d;o.y+=d}SB=null;if(tool!=='move')tool='move';sel=o.id;act()}
+/* foto contoh: foto asli yang digantikan diingat di o.real supaya bisa dikembalikan */
+const DKEY=['src','asset','cr','fx','fy'],toD=(o,k)=>{if(!isD(o)&&o.src)o.real=Object.fromEntries(DKEY.filter(q=>o[q]!==undefined).map(q=>[q,clone(o[q])]));o.src=k;delete o.asset;delete o.cr;o.fx=o.fy=.5};
+const dfor=o=>o.h>o.w?'d:couple2':'d:couple1';
+async function addD(k){const n=S.objs.filter(q=>q.t==='photo').length,o={id:uid(),t:'photo',x:0,y:0,w:89,h:64,fit:'2R',src:k,fx:.5,fy:.5};orient(o,k==='d:couple1');S.objs.push(o);alignObj(o,'c');alignObj(o,'m');o.x+=n%5*7;o.y+=n%5*7;SB=null;tool='move';sel=o.id;act();loadPhotos()}
+function useD(k){const o=curPhoto();if(!o)return addD(k||'d:couple1');const own=isD(o)&&!o.real&&o.fit!=='C'&&!pola(o);toD(o,k||dfor(o));if(own){const cx=o.x+o.w/2,cy=o.y+o.h/2;orient(o,o.src==='d:couple1');o.x=cx-o.w/2;o.y=cy-o.h/2}SB=null;sel=o.id;act();loadPhotos()}
+function offD(){const o=curPhoto();if(!isD(o))return;if(o.real){for(const q of DKEY)delete o[q];Object.assign(o,o.real);delete o.real;sel=o.id;act();loadPhotos()}else{sel=o.id;remove()}}
+$('dmy').onchange=e=>e.target.checked?useD():offD();$('dma').onclick=()=>addD('d:couple1');
+$('dml').innerHTML=Object.entries(DUM).map(([k,f],i)=>`<button data-dm="${k}" aria-label="Foto contoh ${i+1}"><img src="${f}" alt="" loading="lazy"></button>`).join('');$('dml').onclick=e=>{const b=e.target.closest('[data-dm]');if(b)useD(b.dataset.dm)};
+function dumsync(p){const d=isD(p);$('dmy').checked=d;$('dml').hidden=!d;$('dma').hidden=!d;$('dmi').textContent=!d?p?.src?'Foto aslimu disimpan dan bisa dikembalikan.':'Untuk coba-coba atau membuat template tanpa mengunggah foto.':p.real?'Matikan untuk kembali ke foto aslimu.':'Klik Ganti foto untuk memakai foto asli. Ukurannya tetap.';document.querySelectorAll('[data-dm]').forEach(b=>pr(b,b.dataset.dm===p?.src))}
 /* daftar foto di kanvas */
 let plk;function plist2(p){const L=S.objs.filter(o=>o.t==='photo');$('phs').hidden=L.length<2;if(L.length<2||tab!=='foto')return;const k=JSON.stringify([p?.id,L.map(o=>[o.id,o.src,o.fx,o.fy,o.cr,o.fr,imgs.has(o.src)])]);if(k===plk)return;plk=k;$('phs').replaceChildren(...L.map((o,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');c.width=c.height=112;const im=imgs.get(o.src);if(im){const[x,y,w,h]=crop(o,im),q=Math.min(w,h);c.getContext('2d').drawImage(im,x+(w-q)/2,y+(h-q)/2,q,q,0,0,112,112)}b.append(c);b.dataset.pi=o.id;b.setAttribute('aria-label',tr('Foto '+(i+1)));pr(b,o===p);return b}))}
 $('phs').onclick=e=>{const b=e.target.closest('[data-pi]');if(b){SB=null;tool='move';sel=b.dataset.pi;sync()}};
@@ -726,15 +736,32 @@ $('mok').onclick=()=>{const o=mout(),bad=!o?'Belum ada kotak yang diisi. Pilih w
 new ResizeObserver(()=>$('md').open&&mdraw()).observe($('mw'));
 
 /* proyek */
-function list(){const L=$('plist');L.textContent='';projects.sort((a,b)=>b.updated-a.updated);if(!projects.length)L.innerHTML='<p class="mute">Belum ada proyek tersimpan. Klik Simpan di atas.</p>';
- batch(L,projects,p=>{const d=document.createElement('div');d.className='pj'+(p.id===S.id?' on':'');d.innerHTML=`<button class="im"><img alt=""></button><div class="tx"><b><span data-u></span> <span></span></b><small>${new Date(p.updated).toLocaleString(window.XL.en?'en-US':'id-ID',{dateStyle:'medium',timeStyle:'short'})}</small></div><div class="ac"><button>Buka</button><button>Hapus</button></div>`;{const[u,v]=d.querySelectorAll('b span');u.textContent=p.name;v.textContent=p.id===S.id?'(terbuka)':''}const[z,a,b]=d.querySelectorAll('button');z.setAttribute('aria-label','Buka '+p.name);b.setAttribute('aria-label','Hapus '+p.name);thumbFor(p,d.querySelector('img'));
+function list(){const L=$('plist');L.textContent='';const A=projects.filter(p=>!p.tpl).sort((a,b)=>b.updated-a.updated);if(!A.length)L.innerHTML='<p class="mute">Belum ada proyek tersimpan. Klik Simpan di atas.</p>';
+ batch(L,A,p=>{const d=document.createElement('div');d.className='pj'+(p.id===S.id?' on':'');d.innerHTML=`<button class="im"><img alt=""></button><div class="tx"><b><span data-u></span> <span></span></b><small>${new Date(p.updated).toLocaleString(window.XL.en?'en-US':'id-ID',{dateStyle:'medium',timeStyle:'short'})}</small></div><div class="ac"><button>Buka</button><button>Hapus</button><button class="w t">Jadikan template</button></div>`;d.querySelector(".t").onclick=()=>tpopen(p);{const[u,v]=d.querySelectorAll('b span');u.textContent=p.name;v.textContent=p.id===S.id?'(terbuka)':''}const[z,a,b]=d.querySelectorAll('button');z.setAttribute('aria-label','Buka '+p.name);b.setAttribute('aria-label','Hapus '+p.name);thumbFor(p,d.querySelector('img'));
  z.onclick=a.onclick=()=>{const old=clone(S),was=dirty;let n;try{n=JSON.parse(p.data)}catch{toast('Proyek ini rusak dan tidak bisa dibuka.');return}load(n);if(was)toast('Proyek sebelumnya belum disimpan.','Kembali',()=>{load(old);dirty=true;sync()})};
  b.onclick=async()=>{if(!await ask('Proyek ini akan dihapus.',p.name))return;projects=projects.filter(q=>q!==p);list();del('pr',p.id);if(C.ready)priv().doc(p.id).delete().catch(()=>toast('Belum terhapus online.'));toast('"'+p.name+'" dihapus.','Urungkan',async()=>{await store(clone(p)).catch(()=>{});list()})};L.append(d)},'pj',16)}
+/* template */
+const TX=new WeakMap(),ptext=p=>{let t=TX.get(p);if(t===undefined){try{t=JSON.parse(p.data).objs.filter(o=>o.t==='text').sort((a,b)=>a.y-b.y||a.x-b.x).map(o=>o.text).join(' ').replace(/\s+/g,' ').trim()}catch{t=''}TX.set(p,t)}return t};
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim(),abc=(a,b)=>a.name.localeCompare(b.name,'id',{numeric:true,sensitivity:'base'});
+const tpls=()=>projects.filter(p=>p.tpl),tname=(n,me)=>{const U=new Set(tpls().filter(p=>p.id!==me).map(p=>p.name.toLowerCase()));let r=n;for(let i=2;U.has(r.toLowerCase());i++)r=n.slice(0,55)+' '+i;return r};
+function tlist(){const L=$('tlist'),q=plain($('tsq').value),all=tpls(),A=all.filter(p=>{const s=plain(p.name+' '+ptext(p));return q.split(' ').every(w=>s.includes(w))}).sort(abc);$('tsq').hidden=!all.length;L.textContent='';if(!A.length)L.innerHTML='<p class="mute">'+(all.length?'Tidak ada template yang cocok.':'Belum ada template. Buka halaman Proyek, lalu klik Jadikan template.')+'</p>';
+ batch(L,A,p=>{const d=document.createElement('div');d.className='pj';d.innerHTML='<button class="im"><img alt=""></button><div class="tx"><b data-u></b></div><div class="ac"><button class="w">Pakai template</button><button>Ganti nama</button><button>Hapus</button></div>';d.querySelector('b').textContent=p.name;const[z,a,r,x]=d.querySelectorAll('button');z.setAttribute('aria-label','Pakai '+p.name);x.setAttribute('aria-label','Hapus '+p.name);thumbFor(p,d.querySelector('img'));
+ z.onclick=a.onclick=()=>{const old=clone(S),was=dirty;let n;try{n=JSON.parse(p.data)}catch{toast('Template ini rusak dan tidak bisa dibuka.');return}n.id=uid();n.name=p.name;load(n);toast(was?'Proyek baru dari template. Yang tadi belum disimpan.':'Proyek baru dibuat dari template.',was?'Kembali':'',()=>{load(old);dirty=true;sync()})};
+ r.onclick=()=>tpopen(p);
+ x.onclick=async()=>{if(!await ask('Template ini akan dihapus. Proyeknya tetap ada.',p.name))return;projects=projects.filter(q=>q!==p);tlist();del('pr',p.id);if(C.ready)priv().doc(p.id).delete().catch(()=>toast('Belum terhapus online.'));toast('"'+p.name+'" dihapus.','Urungkan',async()=>{await store(clone(p)).catch(()=>{});tlist()})};L.append(d)},q,16)}
+$('tsq').oninput=tlist;
+let TP=null;function tpopen(p){TP=p;const re=!!p.tpl,t=ptext(p).slice(0,60).trim();let n=1;const U=new Set(tpls().map(q=>q.name.toLowerCase()));while(U.has('template '+n))n++;$('tph').textContent=re?'Ganti nama template':'Jadikan template';$('tpn').value=re?p.name:t||p.name;
+ $('tpc').replaceChildren(...[...new Set([t,p.name,'Template '+n])].filter(Boolean).map(v=>{const b=document.createElement('button');b.type='button';b.textContent=v;b.dataset.u='';b.onclick=()=>{$('tpn').value=v;$('tpn').focus()};return b}));
+ let ph=false;try{ph=JSON.parse(p.data).objs.some(o=>o.t==='photo'&&!isD(o))}catch{}$('tpdw').hidden=re||!ph;$('tpd').checked=false;$('tp').showModal();$('tpn').select()}
+$('tpx').onclick=()=>$('tp').close();
+$('tpq').onsubmit=async e=>{e.preventDefault();const p=TP,v=$('tpn').value.trim();if(!v){$('tpn').focus();return}const re=!!p.tpl,name=tname(v,re?p.id:0),b=$('tpo');b.disabled=true;
+ try{const d=JSON.parse(p.data);d.name=name;let th=p.thumb;if(!re){d.id=uid();const sw=$('tpd').checked;for(const o of d.objs)if(o.t==='photo'){if(sw&&!isD(o)){toD(o,dfor(o));delete o.sn}delete o.real}if(sw){await loadPhotos(d);await bgReady(d).catch(()=>{});th=thumb(d)}}
+  await store({id:d.id,name,updated:Date.now(),data:JSON.stringify(d),thumb:th,tpl:1});$('tp').close();if(!re){tab='template';$('tsq').value='';$('panel').scrollTop=0}sync();toast(re?'Nama template diganti.':name===v?'Template disimpan.':'Nama itu sudah ada, jadi disimpan sebagai "'+name+'".')}catch(x){console.error(x);toast('Template belum bisa disimpan. Coba lagi.')}finally{b.disabled=false}};
 /* cadangan */
 const b64=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)});
-$('bko').onclick=()=>busy($('bko'),async()=>{const pr=projects.map(({id,name,updated,data,thumb})=>({id,name,updated,data,thumb}));const now={id:S.id,name:S.name,updated:Date.now(),data:JSON.stringify(S),thumb:thumb(S)};if(dirty||!pr.some(p=>p.id===S.id)){const i=pr.findIndex(p=>p.id===S.id);i<0?pr.push(now):pr[i]=now}
+$('bko').onclick=()=>busy($('bko'),async()=>{const pr=projects.map(({id,name,updated,data,thumb,tpl})=>({id,name,updated,data,thumb,...(tpl?{tpl}:{})}));const now={id:S.id,name:S.name,updated:Date.now(),data:JSON.stringify(S),thumb:thumb(S)};if(dirty||!pr.some(p=>p.id===S.id)){const i=pr.findIndex(p=>p.id===S.id);i<0?pr.push(now):pr[i]=now}
  const ph={};let miss=0;for(const v of[...pr.map(p=>['pr',p]),['kv',PF]])for(const k of srcs(...v))if(!ph[k]&&!(v[0]==='pr'&&JSON.parse(v[1].data).objs.some(o=>o.src===k))){const b=await get('ph',k);b?ph[k]=await b64(b):miss++}
- for(const p of pr)for(const o of JSON.parse(p.data).objs)if(o.t==='photo'&&o.src&&!ph[o.src]){let b=await get('ph',o.src);if(!b&&o.asset)b=await fetch('/_blob/'+o.asset).then(r=>r.ok?r.blob():null).catch(()=>null);b?ph[o.src]=await b64(b):miss++}
+ for(const p of pr)for(const o of JSON.parse(p.data).objs)if(o.t==='photo'&&o.src&&!isD(o)&&!ph[o.src]){let b=await get('ph',o.src);if(!b&&o.asset)b=await fetch('/_blob/'+o.asset).then(r=>r.ok?r.blob():null).catch(()=>null);b?ph[o.src]=await b64(b):miss++}
  await give(tr('Cadangan Enchantique')+' '+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify({app:'enchantique',v:1,projects:pr,icons:myIcons.map(strip),prefs:PF,wm:wmText,photos:ph})],{type:'application/json'}));if(miss)toast(miss+' foto tidak ada di perangkat ini, jadi tidak ikut dicadangkan.')});
 $('bki').onclick=()=>$('bkf').click();
 $('bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text());if(j.app!=='enchantique'||!Array.isArray(j.projects))throw 0}catch{toast('File ini bukan cadangan dari web ini.');return}
@@ -755,7 +782,7 @@ function sync(){draw();const o=obj(),D=dim(),tx=o?.t==='text'?o:null;
  $('curb').innerHTML=`<span class="sw" style="background:${HEX[cur]}"></span>${esc(lb(cur))}`;
  $('on').textContent=o?(o.t==='text'?'Teks':o.t==='photo'?'Foto':o.name):tool==='move'?'Klik objek untuk memilih':'Mode '+TOOLS.find(t=>t[0]===tool)[1].toLowerCase();document.querySelectorAll('[data-o]').forEach(b=>b.disabled=!o&&!(SB&&!['up','dn','rot','fh','fv'].includes(b.dataset.o)));if(SB&&!o){const n=Object.keys(SB.m).length,m=SB.ids.length;$('on').textContent=(m&&n?m+' objek dan '+n+' kotak':m?m+' objek':n+' kotak')+' terpilih. Seret untuk pindah, penghapus untuk hapus'}else if(!o&&tool==='sel')$('on').textContent='Seret area, atau klik objek';$('sall').hidden=tool!=='sel';$('rotf').hidden=!o||o.t==='photo';$('flp').hidden=o?.t!=='icon';setv('rot',o?.rot||0);
  setv('size',S.size);if(cellK!==(scr()?S.size+S.land:''))cellOpt();setv('cell',S.cell||2.5);$('land').disabled=$('port').disabled=S.size==='F1';$('szn').hidden=!scr();bgsync();pr($('land'),S.land);pr($('port'),!S.land);
- const p=curPhoto();$('phb').textContent=p?.src?'Ganti foto':'Unggah foto';$('pha').hidden=!p;$('phb').className=p?'':'pri';plist2(p);$('pht').hidden=$('phk').hidden=!!(p&&pola(p));$('phk2').hidden=!(p&&pola(p));if(p)frsync(p);$('pho').hidden=!p;filters(p);if(p){document.querySelectorAll('[data-fit]').forEach(b=>pr(b,b.dataset.fit===p.fit));setv('phw',Math.round(p.w)/10);setv('phh',Math.round(p.h)/10);setv('phx',p.fx);setv('phy',p.fy)}
+ const p=curPhoto();$('phb').textContent=p?.src?'Ganti foto':'Unggah foto';$('pha').hidden=!p;$('phb').className=p?'':'pri';plist2(p);dumsync(p);$('pht').hidden=$('phk').hidden=!!(p&&pola(p));$('phk2').hidden=!(p&&pola(p));if(p)frsync(p);$('pho').hidden=!p;filters(p);if(p){document.querySelectorAll('[data-fit]').forEach(b=>pr(b,b.dataset.fit===p.fit));setv('phw',Math.round(p.w)/10);setv('phh',Math.round(p.h)/10);setv('phx',p.fx);setv('phy',p.fy)}
  $('ttl').textContent=tx?'Ubah teks terpilih':'Ketik untuk menambah teks';if(tx||document.activeElement!==$('txt'))setv('txt',tx?tx.text:'');const F=tx?tx.font:ft;document.querySelectorAll('[data-f]').forEach(b=>pr(b,b.dataset.f===F));fprev(tx);$('numf').hidden=isNum(F);setv('num',tx?tx.num:fo.num);setv('sp',tx?tx.sp:fo.sp);setv('lh',tx?tx.lh:fo.lh);
  let w='';if(tx){const v=cells(tx);if(v.miss.length)w='Font ini tidak punya: '+v.miss.join(' ')+'. ';const tw=Math.ceil(v.x1-v.x0+1);if(tw>D.c)w+=`Teks selebar ${tw} kotak, kanvas hanya ${D.c}. Pindahkan sebagian ke baris baru atau ganti ukuran kanvas.`}$('tw').hidden=!w;$('tw').textContent=w;
  const cn=counts(),n=cn.reduce((a,b)=>a+b[1],0),out=composite().out;
@@ -765,7 +792,7 @@ function sync(){draw();const o=obj(),D=dim(),tx=o?.t==='text'?o:null;
   $('favs').innerHTML='<h3>Favorit</h3>'+(mine(PF.fav).length?'<div>'+mine(PF.fav).map(c=>dbtn(c)).join('')+'</div>':'<p class="mute">Pilih warna, lalu klik bintang di atas.</p>');$('recs').innerHTML=mine(PF.rec).length?'<h3>Baru dipakai</h3><div>'+mine(PF.rec).map(c=>dbtn(c)).join('')+'</div>':'';$('q').style.marginTop='16px';
   $('slots').innerHTML=o?.pal?`<p class="mute">Mengubah warna ${o.t==='text'?'teks':'ikon'} terpilih${o.pal.length>1?'. Pilih warna yang mau diganti:':'.'}</p>`+(o.pal.length>1?'<div class="row">'+o.pal.map((c,i)=>`<button data-s="${i}" aria-pressed="${i===Math.min(slot,o.pal.length-1)}"><span class="sw" style="background:${HEX[c]};vertical-align:middle"></span> ${esc(num0(c))}</button>`).join('')+'</div>':''):'<p class="mute">Warna aktif untuk mewarnai kotak dan teks baru:</p>';
   $('used').innerHTML=cn.length?'<h3>Dipakai di desain ini</h3>'+cn.map(([c,k])=>`<div style="display:flex;align-items:center;margin-bottom:6px;gap:10px"><span style="flex:0 0 54px;display:grid">${dbtn(c)}</span><span style="flex:1">${esc(lb(c))}<br><small>${esc(info(c))}</small><br><small>${k} jahitan</small></span></div>`).join(''):'';dmcList()}
- lib();if(tab==='proyek'){$('pw').textContent=C.ready||Y.s?'Tersimpan online di akunmu, bisa dibuka dari perangkat lain.':'Tersimpan di browser ini saja.';account();list()}}
+ lib();if(tab==='proyek'){$('pw').textContent=C.ready||Y.s?'Tersimpan online di akunmu, bisa dibuka dari perangkat lain.':'Tersimpan di browser ini saja.';account();list()}if(tab==='template')tlist()}
 
 /* ---------- pointer ---------- */
 const cv=$('cv');let op=null;const pts=new Map();

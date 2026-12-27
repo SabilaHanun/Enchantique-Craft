@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Enchantique pattern maker</title>
+<link rel="icon" href="favicon.png?v=1" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
 <meta name="claude:search" content="Cross stitch pattern maker in Indonesian for Enchantique Craft. Type text in stitched fonts, add a photo, icons and hand-coloured squares on a 2.5 mm grid, pick DMC thread colours, switch between an X stitch preview and a square pattern, then download a PNG or a true-size printable PDF. Pink and maroon ribbon branding; similar to a Stitch Fiddle style chart editor.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -54,7 +55,7 @@ main{flex:1;display:grid;grid-template-columns:82px 316px minmax(0,1fr);min-heig
 #panel{background:var(--cream);overflow:auto;padding:16px;border-right:1px solid var(--line)}
 #stage{display:flex;flex-direction:column;min-height:0;background:var(--bg) url(bow.png) 0 0/210px auto}
 .bar{display:flex;gap:6px;padding:8px 10px;background:color-mix(in srgb,var(--cream) 94%,transparent);border-bottom:1px solid var(--line);overflow-x:auto;align-items:center}
-.bar>*{flex:none}#rotf{display:flex;align-items:center;gap:6px}#rotf input#rot{width:74px;min-height:40px;padding:4px 8px}.bar i{width:1px;height:26px;background:var(--line)}.seg{display:flex}.seg button{border-radius:0;margin-left:-1px;display:inline-flex;align-items:center;justify-content:center;gap:7px}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0}
+.bar>*{flex:none}#flp{display:flex;align-items:center;gap:6px}#flp[hidden]{display:none}#rotf{display:flex;align-items:center;gap:6px}#rotf input#rot{width:74px;min-height:40px;padding:4px 8px}.bar i{width:1px;height:26px;background:var(--line)}.seg{display:flex}.seg button{border-radius:0;margin-left:-1px;display:inline-flex;align-items:center;justify-content:center;gap:7px}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0}
 #sc{flex:1;overflow:auto;display:grid;min-height:0;padding:14px}#cv{margin:auto;touch-action:none;display:block;filter:drop-shadow(0 6px 14px #9b3d4833)}
 #st{padding:6px 12px;background:var(--cream);border-top:1px solid var(--line);font-size:16px;display:flex;gap:2px 16px;flex-wrap:wrap}#st b{font-weight:500;color:#8a4b00}
 .sw{width:26px;height:26px;border-radius:7px;border:1px solid #0003;display:inline-block;flex:none}
@@ -211,6 +212,6 @@ dialog{border:0;border-radius:18px;background:var(--cream);color:var(--ink);padd
 <dialog id="fs" aria-label="Hasil layar penuh"><div id="fsb"></div><div id="fsc"><button id="fsp" class="ic" aria-label="Halaman sebelumnya" title="Halaman sebelumnya"><svg class="i" viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button><span id="fst"></span><button id="fsn" class="ic" aria-label="Halaman berikutnya" title="Halaman berikutnya"><svg class="i" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button></div><button id="fsx" class="ic" aria-label="Tutup layar penuh" title="Tutup layar penuh"><svg class="i" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg></button></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
 <script src="data.js?v=00e605f2"></script>
-<script src="lang.js?v=d0862a30"></script>
-<script src="app.js?v=3655c487"></script>
+<script src="lang.js?v=19de2e65"></script>
+<script src="app.js?v=6b2d010a"></script>
 </body></html>

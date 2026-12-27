@@ -821,6 +821,7 @@ let pop;const popFont=()=>pop||(pop=js('pdffont.js').then(()=>Promise.all([['400
 const say=m=>{if(!$('dd').open){if(m)toast(m);return}$('dm').hidden=!m;$('dm').textContent=m};
 async function give(name,blob){
  if(window.claude?.use){C.dl=C.dl||await window.claude.use('downloads').catch(()=>null);if(!C.dl){say('Unduhan tidak tersedia di tampilan ini.');return false}try{await C.dl.save({filename:name,data:blob});say('');return true}catch(e){say(e?.code==='declined'?'Unduhan dibatalkan.':'File belum bisa diunduh. Coba lagi sebentar.');return false}}
+ if(IOS&&APP()){const f=new File([blob],name,{type:blob.type}),sh=()=>navigator.share({files:[f]});if(navigator.canShare?.({files:[f]}))try{await sh();return true}catch(e){if(e.name==='AbortError')return true;const n=Date.now();PEND=[...PEND.filter(p=>n-p.t<6e4),{t:n,f}];toast('File sudah siap.','Simpan file',()=>{const files=PEND.map(p=>p.f);PEND=[];navigator.share({files}).catch(()=>{})});return true}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);return true}
 const busy=async(b,f)=>{b.disabled=true;try{await f()}catch(e){console.error(e);say('File gagal dibuat. Periksa internet lalu coba lagi.')}b.disabled=false};
 
@@ -938,6 +939,13 @@ $('lang').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;window.X
 /* ---------- start ---------- */
 S=blank();last=JSON.stringify(S);sync();
 /* draf yang isinya masih contoh bawaan lama tidak dibuka lagi */
+/* ---------- aplikasi yang bisa dipasang (hanya di web sendiri) ---------- */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;let insE=null,PEND=[];
+const insUI=()=>{$('ins').hidden=!document.querySelector('meta[name=app-ver]')||APP()||!(insE||IOS);$('insb').hidden=!insE;$('insi').textContent=insE?'Buka dari ikon di layar HP atau laptop, juga tanpa internet.':'Untuk memasang di iPhone: buka di Safari, tekan tombol Bagikan, lalu pilih "Add to Home Screen".'};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();insE=e;insUI()});addEventListener('appinstalled',()=>{insE=null;insUI();toast('Aplikasi terpasang.')});
+$('insb').onclick=async()=>{const e=insE;if(!e)return;insE=null;e.prompt();await e.userChoice.catch(()=>{});insUI()};insUI();
+{const mv=document.querySelector('meta[name=app-ver]')?.content,sw=navigator.serviceWorker;if(mv&&sw){const askV=()=>sw.controller?.postMessage('ver');sw.addEventListener('message',e=>{if(e.data?.ver&&e.data.ver!==mv)toast('Ada versi baru.','Muat ulang',async()=>{await flush();location.reload()})});sw.addEventListener('controllerchange',askV);
+ sw.register('sw.js').then(r=>{navigator.storage?.persist?.();document.addEventListener('visibilitychange',()=>!document.hidden&&r.update().catch(()=>{}))}).catch(()=>{})}}
 const bare=s=>JSON.stringify([s.size,s.land,s.paint,s.objs.map(o=>({...o,id:0}))]),isSample=s=>/^(Contoh|Example): /.test(s.name)&&bare(s)===bare(sample());
 (async()=>{const w=await get('kv','wm');if(w)wmText=w.t;const d=await get('kv','draft');if(d?.S&&last===JSON.stringify(S)&&!isSample(d.S)){S=d.S;cur=d.cur||cur;ver0=d.base;dirty=!!d.dirty;last=JSON.stringify(S);loadPhotos();sync()}boot()})();
 window.__t={png:o=>hd(()=>png(o)),pdf:o=>hd(()=>pdf(o)),OPT,PF,get S(){return S}};

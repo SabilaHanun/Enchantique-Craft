@@ -760,10 +760,10 @@ $('tpq').onsubmit=async e=>{e.preventDefault();const p=TP,v=$('tpn').value.trim(
   await store({id:d.id,name,updated:Date.now(),data:JSON.stringify(d),thumb:th,tpl:1});$('tp').close();if(!re){tab='template';$('tsq').value='';$('panel').scrollTop=0}sync();toast(re?'Nama template diganti.':name===v?'Template disimpan.':'Nama itu sudah ada, jadi disimpan sebagai "'+name+'".')}catch(x){console.error(x);toast('Template belum bisa disimpan. Coba lagi.')}finally{b.disabled=false}};
 /* ---------- nota ----------
    Disimpan bersama proyek dengan tanda rc, jadi ikut tersinkron. Tulisan di gambar nota selalu bahasa Indonesia. */
-const RNOTE='Pelunasan dibayarkan setelah admin kirim hasil pengerjaan yaa ☺️💐',rp=v=>'Rp'+Math.round(v).toLocaleString('id-ID'),dig=s=>+String(s).replace(/\D/g,'').slice(0,9)||0,mny=v=>v?v.toLocaleString('id-ID'):'';
+const RNOTE0='Pelunasan dibayarkan setelah admin kirim hasil pengerjaan yaa ☺️💐',RNOTE='Pelunasan dibayarkan via QRIS\nsetelah admin mengirim hasil pengerjaan.\nKode QRIS dikirim admin lewat chat ☺️💐',rcNt=n=>n===undefined||n===RNOTE0?RNOTE:n,rcAdm=r=>r.via==='m'?0:r.adm,rp=v=>'Rp'+Math.round(v).toLocaleString('id-ID'),dig=s=>+String(s).replace(/\D/g,'').slice(0,9)||0,mny=v=>v?v.toLocaleString('id-ID'):'';
 let R=null,rcT=0,rcUp=0;const rcs=()=>projects.filter(p=>p.rc),rcOf=p=>{try{return JSON.parse(p.data).rc}catch{return null}};
 const rcNo=()=>String(Math.max(0,...rcs().map(p=>+(/\d+/.exec(rcOf(p)?.no||'')||[0])[0]))+1).padStart(4,'0'),today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('-')};
-const rcBlank=()=>({id:uid(),no:rcNo(),date:today(),user:'',items:[],ex:[],paper:PF.rcpaper||'pink',dp:PF.rcdp??10000,adm:PF.rcadm??5000,qris:true,note:PF.rcnote??RNOTE});
+const rcBlank=()=>({id:uid(),no:rcNo(),date:today(),user:'',items:[],ex:[],paper:PF.rcpaper||'pink',dp:PF.rcdp??10000,adm:PF.rcadm??5000,via:'s',note:rcNt(PF.rcnote)});
 const rcSum=r=>{const a=r.items.reduce((s,i)=>s+i.q*i.p,0),b=r.ex.reduce((s,i)=>s+(i.q||1)*i.p,0);return{a,b,t:a+b,s:Math.max(0,a+b-r.dp),over:r.dp>a+b&&a+b>0}},rcFull=r=>!!(r.user.trim()||rcSum(r).t);
 /* gambar nota: sekali untuk mengukur tinggi, sekali untuk menggambar */
 let rcLogo;const rcPap={};const rcAsset=()=>Promise.all([['nota-logo.png',i=>rcLogo=i],['nota/pink.webp',i=>rcPap.pink=i],['nota/putih.webp',i=>rcPap.putih=i]].map(async([f,s])=>{const i=new Image();i.src=f;await i.decode();s(i)}).concat(['400 30px "Great Vibes"','400 30px "Libre Caslon Text"','700 30px "Libre Caslon Text"'].map(f=>document.fonts.load(f)))).catch(()=>{});
@@ -774,7 +774,7 @@ function rcPaint(g,r,H){const W=1080,X=104,E=W-104,Q=690,ink='#4a1626',mag='#a83
  const row=(l,v,sz=30,b=0,c=ink)=>{T(l,X,sz,b,'left',c);T(v,E,sz,b,'right',c);y+=sz*1.6};
  const mid=(t,sz,b,c=ink)=>{F(sz,b);for(const l of wrap(t,E-X)){T(l,W/2,sz,b,'center',c);F(sz,b);y+=sz*1.5}};
  if(!dry){const im=rcPap[r.paper]||rcPap.pink;g.fillStyle='#fdf3f5';g.fillRect(0,0,W,H);if(im){const k=Math.max(W/im.width,H/im.height),w=im.width*k,v=im.height*k;g.imageSmoothingQuality='high';g.drawImage(im,(W-w)/2,(H-v)/2,w,v);if(r.paper==='putih'){g.fillStyle='rgba(255,255,255,.3)';g.fillRect(0,0,W,H)}}}
- const lw=330,lh=rcLogo?lw*rcLogo.height/rcLogo.width:0;if(!dry&&rcLogo)g.drawImage(rcLogo,W/2-lw/2,y,lw,lh);y+=lh+128;
+ const lw=230,lh=rcLogo?lw*rcLogo.height/rcLogo.width:0;if(!dry&&rcLogo)g.drawImage(rcLogo,W/2-lw/2,y,lw,lh);y+=lh+122;
  if(!dry){g.font='400 150px "Great Vibes",cursive';g.fillStyle=mag;g.textAlign='center';g.fillText('Receipt',W/2,y)}y+=94;
  mid('THANK YOU FOR YOUR PURCHASE!',34,1,mag);y-=2;mid('@enchantique.craft',28,0,sub);y-=4;rule();y+=50;
  {const d=r.date?new Date(r.date+'T12:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'-';T('ORDER NO.: '+(r.no||'-'),X,28,0);T('DATE: '+d,E,28,0,'right');y+=44;if(r.user.trim()){F(28,1);for(const t of wrap('Shopee: '+r.user.trim(),E-X)){T(t,X,28,1);F(28,1);y+=42}}y-=14}rule();y+=54;
@@ -783,9 +783,8 @@ function rcPaint(g,r,H){const W=1080,X=104,E=W-104,Q=690,ink='#4a1626',mag='#a83
  let any=0;for(const i of r.items)if(i.n.trim()||i.d.trim()||i.p){line(i.n.trim()||'-',i.q,i.p,i.d,1);any=1}for(const i of r.ex)if(i.n.trim()||i.p){line(i.n.trim()||'Tambahan hiasan',i.q||1,i.p,'',0);any=1}if(!any)y+=60;
  y-=14;rule();y+=52;row('Total pesanan',rp(s.t),32,1);if(r.dp)row('DP (sudah dibayar)','-'+rp(r.dp),30,0,sub);y-=18;rule();
  y+=82;T(r.dp?'Sisa pelunasan':'Total pembayaran',X,40,1,'left',mag);T(r.dp&&s.t&&!s.s?'LUNAS':rp(s.s),E,68,1,'right',mag);y+=36;rule();y+=52;
- if(r.dp&&r.adm){F(24);for(const t of wrap('*Checkout Shopee '+rp(r.dp+r.adm)+' = DP '+rp(r.dp)+' + biaya admin '+rp(r.adm),E-X)){T(t,X,24,0,'left',sub);F(24);y+=36}y+=14}
- if(r.qris){T('Pembayaran: QRIS',X,30,1);y+=42;F(26);for(const t of wrap('Kode QRIS dikirim admin lewat chat setelah admin mengirimkan hasil pengerjaan.',E-X)){T(t,X,26,0,'left',sub);F(26);y+=38}y+=16}
- if(r.note.trim()){y+=6;mid(r.note.trim(),25,0)}return Math.round(y+34)}
+ if(r.dp&&rcAdm(r)){F(24);for(const t of wrap('*Checkout Shopee '+rp(r.dp+r.adm)+' = DP '+rp(r.dp)+' + biaya admin '+rp(r.adm),E-X)){T(t,X,24,0,'left',sub);F(24);y+=36}y+=14}
+ if(r.note.trim()){y+=6;mid(r.note.trim(),26,0)}return Math.round(y+34)}
 function rcCanvas(r,c=document.createElement('canvas')){c.width=1080;c.height=10;const H=rcPaint(c.getContext('2d'),r,0);c.height=H;const g=c.getContext('2d');g.textBaseline='alphabetic';rcPaint(g,r,H);return c}
 let rcF=0;function rcDraw(){const s=rcSum(R);$('rt').textContent=rp(s.t);$('rd').textContent='-'+rp(R.dp);$('rs').textContent=rp(s.s);$('rwr').hidden=!s.over;$('rwr').textContent=s.over?'DP lebih besar dari total pesanan. Periksa lagi harganya.':'';if(!rcF)rcF=requestAnimationFrame(async()=>{await rcReady;rcF=0;rcCanvas(R,$('rcc'))})}
 let rcReady=null;
@@ -816,10 +815,11 @@ function rcRows(){const div=(c,...k)=>{const d=document.createElement('div');d.c
 $('rme').onclick=()=>{rcEM=!rcEM;rcRows()};$('rk').onchange=e=>{R.paper=PF.rcpaper=e.target.value;pref();rcEdit()};
 /* titik ribuan muncul saat mengetik; angka di bawah seribu ditanyakan, karena biasanya kurang tiga nol */
 function rcMoney(i,set){const f=i.oninput;i.oninput=()=>{const v=dig(i.value);f?.();const e=i.value.length-i.selectionEnd;i.value=mny(v);const p=Math.max(0,i.value.length-e);i.setSelectionRange(p,p)};i.onchange=()=>{const v=dig(i.value);if(v>0&&v<1000)toast('Maksudnya '+rp(v*1000)+'?','Ya, ubah',()=>{i.value=mny(v*1000);set(v*1000)})}}
-function rcLoad(r){R=r;$('ru').value=r.user;$('rn').value=r.no;$('ra').value=r.date;$('rk').value=r.paper||'pink';$('rp').value=mny(r.dp);$('rb').value=mny(r.adm);$('rq').checked=r.qris;$('ro').value=r.note;rcRows();rcDraw()}
+const rcVia=()=>{const m=R.via==='m';$('rv').value=m?'m':'s';$('rbl').hidden=$('rbs').hidden=m};$('rv').onchange=e=>{R.via=e.target.value;rcVia();rcEdit()};
+function rcLoad(r){R=r;r.note=rcNt(r.note);rcVia();$('ru').value=r.user;$('rn').value=r.no;$('ra').value=r.date;$('rk').value=r.paper||'pink';$('rp').value=mny(r.dp);$('rb').value=mny(r.adm);$('ro').value=r.note;rcRows();rcDraw()}
 for(const[i,k]of[['ru','user'],['rn','no'],['ra','date'],['ro','note']])$(i).oninput=e=>{R[k]=e.target.value;rcEdit()};$('ro').onchange=()=>{PF.rcnote=R.note;pref()};
 for(const[i,k,p]of[['rp','dp','rcdp'],['rb','adm','rcadm']]){const s=v=>{R[k]=v;PF[p]=v;pref();rcEdit()};$(i).oninput=()=>{R[k]=dig($(i).value);rcEdit()};rcMoney($(i),s);$(i).addEventListener('change',()=>{const v=dig($(i).value);if(v===0||v>=1000)s(v)})}
-$('rq').onchange=e=>{R.qris=e.target.checked;rcEdit()};$('ria').onclick=()=>{R.items.push({n:'',d:'',q:1,p:0});rcRows();rcEdit();$('ri').lastChild.querySelector('input').focus()};$('rxa').onclick=()=>{R.ex.push({n:'',q:1,p:0});rcRows();rcEdit();$('rx').lastChild.querySelector('input').focus()};
+$('ria').onclick=()=>{R.items.push({n:'',d:'',q:1,p:0});rcRows();rcEdit();$('ri').lastChild.querySelector('input').focus()};$('rxa').onclick=()=>{R.ex.push({n:'',q:1,p:0});rcRows();rcEdit();$('rx').lastChild.querySelector('input').focus()};
 $('rnew').onclick=async()=>{rcEM=false;const s=await rcFlush().catch(()=>false);rcLoad(rcBlank());rcList();toast(s?'Nota tadi tersimpan. Nota baru dibuat.':'Nota baru dibuat.');$('ru').focus()};
 function rcList(){const L=$('rlist'),A=rcs().sort((x,y)=>y.updated-x.updated);L.textContent='';if(!A.length)L.innerHTML='<p class="mute">Belum ada nota tersimpan.</p>';
  batch(L,A,p=>{const r=rcOf(p);if(!r)return;const d=document.createElement('div');d.className='rl'+(p.id===R?.id?' on':'');d.innerHTML='<p><b data-u></b><br><small><span>Sisa pelunasan</span> <span data-u></span></small></p><div class="ac"><button>Buka</button><button>Hapus</button></div>';d.querySelector('b').textContent=p.name;d.querySelector('small [data-u]').textContent=rp(rcSum(r).s);const[o,x]=d.querySelectorAll('button');o.setAttribute('aria-label','Buka '+p.name);x.setAttribute('aria-label','Hapus '+p.name);

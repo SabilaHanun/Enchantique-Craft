@@ -3,7 +3,7 @@ const $=i=>document.getElementById(i),CZ=()=>S.cell||2.5,{fonts:FONTS,icons:ICON
 const HEX={},NAME={};DMC.forEach(([c,n,h])=>{HEX[c]='#'+h;NAME[c]=n});ROSE.forEach(([c,h])=>{HEX['R'+c]='#'+h;NAME['R'+c]=''});
 /* kode Rose disimpan dengan awalan R supaya tidak tertukar dengan nomor DMC */
 const isR=c=>/^R\d/.test(c),num0=c=>isR(c)?c.slice(1):c,lb=c=>(isR(c)?'Rose ':'DMC ')+num0(c),info=c=>isR(c)?'Mirip DMC '+near(c).map(v=>v[0]).join(' / '):NAME[c]||'';
-const SIZES={'4R':[102,152],'5R':[127,178],'6R':[152,203],'8R':[203,254],A5:[148,210],A4:[210,297],WP:[108,234],IS:[108,192],F4:[108,135],F3:[108,144],F1:[108,108],I46:[101.6,152.4],I55:[127,127],I57:[127,177.8],I68:[152.4,203.2],I810:[203.2,254],I114:[279.4,355.6]},INC={I46:'4 × 6 in',I55:'5 × 5 in',I57:'5 × 7 in',I68:'6 × 8 in',I810:'8 × 10 in',I114:'11 × 14 in'};
+const SIZES={'4R':[102,152],'5R':[127,178],'6R':[152,203],'8R':[203,254],A5:[148,210],A4:[210,297],A3:[297,420],WP:[108,234],IS:[108,192],F4:[108,135],F3:[108,144],F1:[108,108],I46:[101.6,152.4],I55:[127,127],I57:[127,177.8],I68:[152.4,203.2],I810:[203.2,254],I114:[279.4,355.6]},INC={I46:'4 × 6 in',I55:'5 × 5 in',I57:'5 × 7 in',I68:'6 × 8 in',I810:'8 × 10 in',I114:'11 × 14 in'};
 /* ukuran layar: lebar kanvas selalu 108 mm, w = lebar hasil unduhan dalam piksel */
 const PX={WP:{n:'Wallpaper HP',w:1440},IS:{n:'Instagram Story',w:1080},F4:{n:'Feed Instagram 4:5',w:1080},F3:{n:'Feed Instagram 3:4',w:1080},F1:{n:'Feed Instagram 1:1',w:1080}};
 const scr=()=>PX[S?.size],EK=()=>scr()?scr().w/108:300/25.4,szN=(k=S.size)=>PX[k]?tr(PX[k].n):INC[k]||(k==='CU'?'Custom':k),szX=()=>szN().replace(/ × /g,'x').replace(':','x'),pxT=()=>{const D=dim(),k=EK();return Math.round(D.w*k)+' × '+Math.round(D.h*k)+' px'};
@@ -991,7 +991,7 @@ function onPdf(d){const pen=o=>{if(o.f)d.setFillColor(...rgb(o.f));if(o.s){d.set
 function layout(o){const D=dim(),p=PAPER[o.paper];let W=D.w,H=D.h;if(p&&!(p[1]===Math.min(D.w,D.h)&&p[2]===Math.max(D.w,D.h))){[W,H]=[p[1],p[2]];if(D.w>D.h)[W,H]=[H,W]}
  return{D,W,H,cut:W!==D.w||H!==D.h,X:(W-D.w)/2,Y:(H-D.h)/2,name:p?p[0]:'seukuran kanvas'}}
 function scissors(A,P){const c='#7c2a38',[a,b]=[P(-4,1.1),P(-4,-1.1)];for(const q of[a,b])A.circ(...q,.85,{s:c,lw:.35});A.line(...P(-3.3,.7),...P(1.4,-.8),{s:c,lw:.35});A.line(...P(-3.3,-.7),...P(1.4,.8),{s:c,lw:.35})}
-const kq=()=>HQ?EK():Math.min(EK(),7);
+const kq=()=>HQ?Math.min(EK(),Math.sqrt(16.4e6/(dim().w*dim().h))):Math.min(EK(),7);
 function pagePattern(A,o,L){const{D,W,H,X,Y}=L,gx=X+D.ox,gy=Y+D.oy,CM=composite(),anyFree=CM.layers.some(l=>l.o),m=[...CM].sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:a[0]-b[0]);
  A.clip(X,Y,D.w,D.h);
  if(bgOn(o)){const key='fbg'+[S.bg||'paper',JSON.stringify(S.bgd||''),S.bd,S.bz,S.bm,D.w,D.h,kq(),HQ,!!bgI[bgFile(bgOf())]?.im].join();let c=L.crops.get(key);if(!c){const k=kq();c=document.createElement('canvas');c.width=Math.round(D.w*k);c.height=Math.round(D.h*k);paintBg(c.getContext('2d'),k,D.w,D.h);L.crops.set(key,c)}A.img(c,X,Y,D.w,D.h,key)}

@@ -8,7 +8,7 @@ const SIZES={'4R':[102,152],'5R':[127,178],'6R':[152,203],'8R':[203,254],A5:[148
 const PX={WP:{n:'Wallpaper HP',w:1440},IS:{n:'Instagram Story',w:1080},F4:{n:'Feed Instagram 4:5',w:1080},F3:{n:'Feed Instagram 3:4',w:1080},F1:{n:'Feed Instagram 1:1',w:1080}};
 const scr=()=>PX[S?.size],EK=()=>scr()?scr().w/108:300/25.4,szN=(k=S.size)=>PX[k]?tr(PX[k].n):INC[k]||(k==='CU'?'Custom':k),szX=()=>szN().replace(/ × /g,'x').replace(':','x'),pxT=()=>{const D=dim(),k=EK();return Math.round(D.w*k)+' × '+Math.round(D.h*k)+' px'};
 const FIT={'2R':[64,89],'3R':[89,127]};
-const FN={1:'Font 1, huruf besar, kecil, angka',2:'Font 2, huruf besar, kecil, angka',N:'Font 3, huruf besar, kecil, angka',3:'Font 4, huruf besar, kecil',4:'Font 5, huruf kecil',5:'Font 6, huruf besar untuk inisial',7:'Font 7, huruf besar, kecil, angka',8:'Font 8, huruf besar, kecil, angka','5A':'Font A, angka ramping','5B':'Font B, angka tebal','5C':'Font C, angka tebal miring'},isNum=f=>f.length===2,MAROON='814';
+const FN={1:'Font 1, huruf besar, kecil, angka',2:'Font 2, huruf besar, kecil, angka',N:'Font 3, huruf besar, kecil, angka',3:'Font 4, huruf besar, kecil',4:'Font 5, huruf kecil',5:'Font 6, huruf besar untuk inisial',7:'Font 7, huruf besar, kecil, angka','5A':'Font A, angka ramping','5B':'Font B, angka tebal','5C':'Font C, angka tebal miring'},isNum=f=>f.length===2,MAROON='814';
 const PUNC={'.':[0,'#'],',':[0,'.#/#.'],'-':[-2,'###'],':':[-3,'#/./#'],"'":[-8,'#/#'],'+':[-3,'.#./###/.#.'],'/':[-6,'...#/..#./..#./.#../.#../#.../#...'],'♥':[-4,'.#.#./#####/#####/.###./..#..']};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>window.XL.en?String(v):String(v).replace('.',','),cm=(a,b)=>[a,b].map(v=>num(Math.round(v)/10)).join(' × ')+' cm';
@@ -42,7 +42,7 @@ function island(c){const k=c.join();if(!S.paint[k])return[];const s=new Set([k])
 function dim(s=S){let [w,h]=s.size==='CU'?s.cu||[127,178]:SIZES[s.size]||SIZES['5R'];if(s.land)[w,h]=[h,w];const z=s.cell||2.5,c=Math.floor(w/z+1e-6),r=Math.floor(h/z+1e-6);return{w,h,c,r,ox:(w-c*z)/2,oy:(h-r*z)/2}}
 
 /* ---------- text layout ---------- */
-function glyph(f,ch,num){
+function glyph(f,ch,num){if(!FONTS[f])f='7';
  if(/\d/.test(ch)){const n=num||(FONTS[f]['1']?f:'5A');return FONTS[n][ch]}
  const F=FONTS[f];if(F[ch])return F[ch];
  if(!isNum(f)){const o=F[ch.toLowerCase()]||F[ch.toUpperCase()];if(o)return o}
@@ -553,9 +553,9 @@ $('fls').oninput=e=>{const o=curPhoto();if(o){o.fs=+e.target.value/100;$('flv').
 
 /* teks */
 let ft='1',fo={num:'',sp:0,lh:1};
-$('fonts').innerHTML=['1','2','N','3','4','5','7','8','5A','5B','5C'].map(f=>`<button data-f="${f}"><canvas></canvas>${FN[f]}</button>`).join('');
+$('fonts').innerHTML=['1','2','N','3','4','5','7','5A','5B','5C'].map(f=>`<button data-f="${f}"><canvas></canvas>${FN[f]}</button>`).join('');
 let fk;function fprev(tx){const w=(tx?tx.text:'').split('\n').find(l=>l.trim())?.trim().slice(0,22)||'';if(w===fk)return;fk=w;
- $('fonts').querySelectorAll('button').forEach(b=>{const f=b.dataset.f,def=isNum(f)?'1234567890':f==='5'?'A B C D E':'12N'.includes(f)?'Aa Bb Cc 123':'378'.includes(f)?'Abcdefg 123':'abcdefg 123',t=isNum(f)?w.replace(/\D/g,''):w;let v=cells(T(t||def,f,{}));if(!v.c.length)v=cells(T(def,f,{}));const p=4,c=b.firstChild;c.width=(v.x1+1)*p;c.height=(v.y1-v.y0+1)*p;const g=c.getContext('2d');g.fillStyle='#9b3d48';v.c.forEach(([x,y])=>g.fillRect(x*p,(y-v.y0)*p,p-.6,p-.6))})}
+ $('fonts').querySelectorAll('button').forEach(b=>{const f=b.dataset.f,def=isNum(f)?'1234567890':f==='5'?'A B C D E':'12N'.includes(f)?'Aa Bb Cc 123':f==='3'?'Aa Bb Cc Dd':f==='7'?'Abcdefg 123':'abcdefg 123',t=isNum(f)?w.replace(/\D/g,''):f==='3'?'':w;let v=cells(T(t||def,f,{}));if(!v.c.length)v=cells(T(def,f,{}));const p=4,c=b.firstChild;c.width=(v.x1+1)*p;c.height=(v.y1-v.y0+1)*p;const g=c.getContext('2d');g.fillStyle='#9b3d48';v.c.forEach(([x,y])=>g.fillRect(x*p,(y-v.y0)*p,p-.6,p-.6))})}
 let ec=null;function edit(f,keep){let o=obj();if(o?.t!=='text')return;const a=cells(o),w0=a.x1+1,had=a.c.length,C=ec&&ec.id===o.id&&ec.x===o.x&&ec.y===o.y?ec.c:[o.x+a.cu,o.y+a.cv];f(o);if(!keep)o.cut={};if(o.rot&&had){const b=cells(o),r=isFree(o)?v=>v:Math.round;o.x=r(C[0]-b.cu);o.y=r(C[1]-b.cv);ec={id:o.id,x:o.x,y:o.y,c:C};act();return}const w1=cells(o).x1+1;if(!had)alignObj(o,'c');else if(o.align==='c')o.x+=Math.round((w0-w1)/2);else if(o.align==='r')o.x+=w0-w1;act()}
 $('txt').oninput=e=>{const v=e.target.value;let o=obj();if(o?.t!=='text'){if(!v)return;const D=dim();o=T(v,ft,{...fo,pal:[cur],y:Math.round(D.r/2)+3});S.objs.push(o);sel=o.id;slot=0;alignObj(o,'c');act();return}
  if(!v){S.objs=S.objs.filter(q=>q!==o);sel=null;act();return}edit(o=>o.text=v)};

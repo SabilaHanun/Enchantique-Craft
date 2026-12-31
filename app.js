@@ -43,7 +43,7 @@ function dim(s=S){let [w,h]=s.size==='CU'?s.cu||[127,178]:SIZES[s.size]||SIZES['
 
 /* ---------- text layout ---------- */
 function glyph(f,ch,num){if(!FONTS[f])f='3';
- if(/\d/.test(ch)){const n=num||(FONTS[f]['1']?f:'5A');return FONTS[n][ch]}
+ if(/\d/.test(ch)){const n=num||(FONTS[f][ch]?f:'5A');return FONTS[n][ch]}
  const F=FONTS[f];if(F[ch])return F[ch];
  if(!isNum(f)){const o=F[ch.toLowerCase()]||F[ch.toUpperCase()];if(o)return o}
  return PUNC[ch]||('!?&*×'.includes(ch)?FONTS[2][ch]:null)}
@@ -299,7 +299,7 @@ async function takeOne(r){const s=r.kind,k=r.id,q=s+':'+k;if(r.deleted){await ra
 async function clash(q,r){const m=Y.m.get(q),v=m.x?null:await locGet(q);
  if(m.x||!v)return takeOne(r);if(r.deleted)return pushOne(q);
  if(r.kind==='pr'){if(v.data===r.data.data)return takeOne(r);const mine=(v.updated||0)>(r.data.updated||0),L=mine?r.data:v,d=JSON.parse(L.data);d.id=uid();d.name=(d.name+' (2)').slice(0,60);const c={...L,id:d.id,name:d.name,data:JSON.stringify(d)};await put('pr',c.id,c);projects.push(c);toast('Proyek ini diubah di dua perangkat. Dua-duanya disimpan.');return mine?pushOne(q):takeOne(r)}
- if(r.id==='prefs'&&r.kind==='kv'&&m.s===undefined){const a=clone(r.data);for(const k of['fav','rec','hide','bhide'])PF[k]=[...new Set([...(PF[k]||[]),...(a[k]||[])])];PF.rec=PF.rec.slice(0,12);PF.names={...a.names,...PF.names};PF.bgs=[...PF.bgs,...(a.bgs||[]).filter(g=>!PF.bgs.some(v=>v.id===g.id))];for(const k of['cats','gcats','folds','dums'])PF[k]=[...PF[k],...(a[k]||[]).filter(g=>!PF[k].some(v=>v.id===g.id))];PF.icat={...a.icat,...PF.icat};await rawPut('kv','prefs',PF);return pushOne(q)}
+ if(r.id==='prefs'&&r.kind==='kv'&&m.s===undefined){const a=clone(r.data);for(const k of['fav','rec','hide','bhide'])PF[k]=[...new Set([...(PF[k]||[]),...(a[k]||[])])];PF.rec=PF.rec.slice(0,12);PF.names={...a.names,...PF.names};PF.bgs=[...PF.bgs,...(a.bgs||[]).filter(g=>!PF.bgs.some(v=>v.id===g.id))];for(const k of['cats','gcats','folds','dums'])PF[k]=[...PF[k],...(a[k]||[]).filter(g=>!PF[k].some(v=>v.id===g.id))];PF.icat={...a.icat,...PF.icat};PF.glyphs=gfMerge(a.glyphs,PF.glyphs);await rawPut('kv','prefs',PF);return pushOne(q)}
  return m.u>r.updated?pushOne(q):takeOne(r)}
 /* foto online yang tidak dipakai proyek, latar, atau kanvas mana pun selama 24 jam dihapus. Yang ternyata masih dipakai tapi tidak ada online diunggah ulang */
 async function photoClean(R){if(Date.now()-Y.cl<36e5)return;Y.cl=Date.now();
@@ -338,7 +338,7 @@ async function cloudBoot(){if(!Y.on)return;for(const v of await tx('kv','readonl
 
 /* ---------- cloud (saat dibuka di Claude) ---------- */
 const C={db:null,user:null,assets:null,dl:null,id:null,ready:false};let projects=[],myIcons=[];
-const PF={fav:[],rec:[],hide:[],opt:{},names:{},brand:'dmc',bgs:[],bhide:[],cats:[],gcats:[],icat:{},folds:[{id:'com',n:'Commission'},{id:'my',n:'My Project'}],dums:[]};let pfT=0;
+const PF={fav:[],rec:[],hide:[],opt:{},names:{},brand:'dmc',bgs:[],bhide:[],cats:[],gcats:[],icat:{},folds:[{id:'com',n:'Commission'},{id:'my',n:'My Project'}],dums:[],glyphs:{}};let pfT=0;
 const priv=()=>C.db.collection('data/users/'+C.id),pdoc=()=>C.db.doc('data/users/'+C.id+'/lists/prefs/main');
 function pref(){pfT++;put('kv','prefs',PF);if(C.ready&&C.pf)pdoc().set(clone(PF)).catch(()=>{})}
 async function boot(){
@@ -889,13 +889,56 @@ $('bki').onclick=()=>$('bkf').click();
 $('bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text());if(j.app!=='enchantique'||!Array.isArray(j.projects))throw 0}catch{toast('File ini bukan cadangan dari web ini.');return}
  try{for(const k in j.photos||{}){const[h,d]=j.photos[k].split(','),b=atob(d),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);await put('ph',k,new Blob([u],{type:h.slice(5).split(';')[0]}))}
  for(const p of j.projects){JSON.parse(p.data);const c=projects.find(q=>q.id===p.id);if(!c||c.updated<p.updated)await store(p)}for(const i of j.icons||[])if(!myIcons.some(q=>q.id===i.id))await keepIcon(i);
- const q=j.prefs||{};for(const g of q.bgs||[])if(!PF.bgs.some(v=>v.id===g.id))PF.bgs.push(g);for(const k of['cats','gcats','folds','dums'])for(const g of q[k]||[])if(!PF[k].some(v=>v.id===g.id))PF[k].push(g);PF.icat={...q.icat,...PF.icat};for(const k of['fav','rec','hide','bhide'])PF[k]=[...new Set([...PF[k],...(q[k]||[])])];PF.names={...q.names,...PF.names};PF.rec=PF.rec.slice(0,12);pref();sync();toast(j.projects.length+' proyek dipulihkan.')}catch{toast('Sebagian cadangan gagal dipulihkan. Coba lagi.');sync()}};
+ const q=j.prefs||{};for(const g of q.bgs||[])if(!PF.bgs.some(v=>v.id===g.id))PF.bgs.push(g);for(const k of['cats','gcats','folds','dums'])for(const g of q[k]||[])if(!PF[k].some(v=>v.id===g.id))PF[k].push(g);PF.icat={...q.icat,...PF.icat};PF.glyphs=gfMerge(q.glyphs,PF.glyphs);for(const k of['fav','rec','hide','bhide'])PF[k]=[...new Set([...PF[k],...(q[k]||[])])];PF.names={...q.names,...PF.names};PF.rec=PF.rec.slice(0,12);pref();sync();toast(j.projects.length+' proyek dipulihkan.')}catch{toast('Sebagian cadangan gagal dipulihkan. Coba lagi.');sync()}};
 $('pnew').onclick=()=>{const old=clone(S),was=dirty;{const n=blank();if(FD)n.fd=FD;load(n)}dirty=false;toast(was?'Proyek baru dibuat. Yang tadi belum disimpan.':'Proyek baru dibuat.',was?'Kembali':'',()=>{load(old);dirty=true;sync()})};
 $('pdup').onclick=()=>{S.fd=(projects.find(p=>p.id===S.id)||S).fd;delete S.tpl;S.id=uid();S.name=(S.name+' '+tr('(salinan)')).slice(0,60);act();toast('Salinan dibuat. Klik Simpan untuk menyimpannya.')};
 
 /* ---------- sync UI ---------- */
 const setv=(i,v)=>{const e=$(i);if(document.activeElement!==e&&e.value!==String(v))e.value=v};const pr=(e,v)=>e.setAttribute('aria-pressed',!!v);
-function sync(){draw();const o=obj(),D=dim(),tx=o?.t==='text'?o:null;
+/* lihat semua huruf dan ubah bentuknya; yang diubah disimpan di PF.glyphs[font][huruf] */
+const GORIG=Object.fromEntries(Object.entries(FONTS).map(([f,g])=>[f,{...g}]));let gfSig='{}';
+function gfApply(){const sig=JSON.stringify(PF.glyphs||{});if(sig===gfSig)return;gfSig=sig;
+ for(const f in GORIG){for(const k of Object.keys(FONTS[f]))delete FONTS[f][k];Object.assign(FONTS[f],GORIG[f],PF.glyphs?.[f]||{})}cache.clear();fk=null}
+const gfMerge=(a,b)=>{const o={...a};for(const f in b||{})o[f]={...o[f],...b[f]};return o};
+const GED={f:'1',c:'A',set:new Set(),hist:[],cols:24,y0:-12,rows:18,z:14,pan:false,down:null};
+const glChars=f=>isNum(f)?[...'0123456789']:[...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?&\'-:+/♥'];
+const glGet=(f,c)=>FONTS[f][c]||(isNum(f)?null:PUNC[c]||null);
+const glSet=g=>new Set(g?g[1].split('/').flatMap((r,y)=>[...r].flatMap((v,x)=>v==='#'?[x+','+(y+g[0])]:[])):[]);
+function glThumb(c,g,top,h){const R=g?g[1].split('/'):[],w=Math.max(8,...R.map(r=>r.length)),p=3;c.width=(w+2)*p;c.height=h*p;const x=c.getContext('2d');x.fillStyle='#9b3d48';
+ const ox=Math.floor((w+2-Math.max(0,...R.map(r=>r.length)))/2);R.forEach((r,j)=>[...r].forEach((v,i)=>{if(v==='#')x.fillRect((i+ox)*p,(j+g[0]-top)*p,p-.5,p-.5)}))}
+const glSpan=f=>{let a=-6,b=0;for(const c of glChars(f)){const g=glGet(f,c);if(g){a=Math.min(a,g[0]);b=Math.max(b,g[0]+g[1].split('/').length-1)}}return[a,b]};
+function glList(){const f=GED.f,[a,b]=glSpan(f);$('glf').value=f;$('glg').replaceChildren(...glChars(f).map(c=>{const g=glGet(f,c),bt=document.createElement('button'),t=document.createElement('span');bt.type='button';bt.dataset.c=c;t.textContent=c;
+  if(PF.glyphs?.[f]?.[c])bt.classList.add('ed');if(g){const cv=document.createElement('canvas');glThumb(cv,g,a,b-a+1);bt.append(cv)}else{const n=document.createElement('i');n.textContent='+';bt.append(n)}bt.append(t);bt.setAttribute('aria-label',c);return bt}))}
+$('glf').innerHTML=['1','2','N','3','4','5','5A','5B','5C'].map(f=>`<option value="${f}">${FN[f]}</option>`).join('');
+$('glb').onclick=()=>{const o=obj();GED.f=o?.t==='text'&&FONTS[o.font]?o.font:ft;glList();$('gl').showModal()};
+$('glf').onchange=e=>{GED.f=e.target.value;glList()};$('glx').onclick=()=>$('gl').close();
+$('glg').onclick=e=>{const b=e.target.closest('[data-c]');if(b)glOpen(b.dataset.c)};
+function glOpen(c){GED.c=c;const f=GED.f,g=glGet(f,c),[a,b]=glSpan(f);GED.set=glSet(g);GED.hist=[];GED.pan=false;
+ const w=g?Math.max(...g[1].split('/').map(r=>r.length)):8,pad=4;GED.cols=Math.max(w+pad*2,20);GED.y0=a-3;GED.rows=b-a+7;
+ const dx=Math.floor((GED.cols-w)/2);GED.set=new Set([...GED.set].map(k=>{const[x,y]=k.split(',').map(Number);return(x+dx)+','+y}));
+ $('geh').textContent=c+', '+tr(FN[f]);$('ger').disabled=!PF.glyphs?.[f]?.[c];$('ge').showModal();
+ GED.z=Math.max(9,Math.min(24,Math.floor(Math.min($('gew').clientWidth/GED.cols,innerHeight*.55/GED.rows))));glDraw();$('gew').scrollLeft=($('gec').width-$('gew').clientWidth)/2}
+function glDraw(){const c=$('gec'),z=GED.z,{cols,rows,y0}=GED;c.width=cols*z+1;c.height=rows*z+1;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+ g.fillStyle='#fbe3e6';g.fillRect(0,(0-y0)*z,c.width,z);
+ g.fillStyle='#9b3d48';for(const k of GED.set){const[x,y]=k.split(',').map(Number);g.fillRect(x*z,(y-y0)*z,z,z)}
+ g.fillStyle='#d8c4c4';for(let x=0;x<=cols;x++)g.fillRect(x*z,0,1,c.height);for(let y=0;y<=rows;y++)g.fillRect(0,y*z,c.width,1);
+ $('gec').style.touchAction=GED.pan?'auto':'none';$('gep').setAttribute('aria-pressed',GED.pan);$('geu').disabled=!GED.hist.length;$('ges').disabled=!GED.set.size}
+const glAt=e=>{const r=$('gec').getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*$('gec').width/r.width/GED.z),y=Math.floor((e.clientY-r.top)*$('gec').height/r.height/GED.z);return x<0||y<0||x>=GED.cols||y>=GED.rows?null:x+','+(y+GED.y0)};
+const glPut=k=>{if(k)GED.down==='add'?GED.set.add(k):GED.set.delete(k)};
+$('gec').onpointerdown=e=>{if(GED.pan)return;const k=glAt(e);if(!k)return;e.preventDefault();GED.hist.push(new Set(GED.set));GED.down=GED.set.has(k)?'del':'add';glPut(k);$('gec').setPointerCapture(e.pointerId);glDraw()};
+$('gec').onpointermove=e=>{if(GED.down){glPut(glAt(e));glDraw()}};$('gec').onpointerup=$('gec').onpointercancel=()=>{GED.down=null};
+$('geu').onclick=()=>{if(GED.hist.length){GED.set=GED.hist.pop();glDraw()}};
+$('gek').onclick=()=>{GED.hist.push(new Set(GED.set));GED.set.clear();glDraw()};
+$('gem').onclick=e=>{const d=e.target.closest('[data-mv]')?.dataset.mv;if(!d)return;const[dx,dy]=d.split(',').map(Number),N=[...GED.set].map(k=>{const[x,y]=k.split(',').map(Number);return[x+dx,y+dy]});
+ if(N.some(([x,y])=>x<0||x>=GED.cols||y<GED.y0||y>=GED.y0+GED.rows))return;GED.hist.push(new Set(GED.set));GED.set=new Set(N.map(p=>p.join()));glDraw()};
+$('gzm').onclick=()=>{GED.z=Math.max(8,GED.z-3);glDraw()};$('gzp').onclick=()=>{GED.z=Math.min(36,GED.z+3);glDraw()};$('gep').onclick=()=>{GED.pan=!GED.pan;glDraw()};
+function glDone(msg){pref();$('ge').close();sync();glList();toast(msg)}
+$('ges').onclick=()=>{if(!GED.set.size)return;const P=[...GED.set].map(k=>k.split(',').map(Number)),x0=Math.min(...P.map(p=>p[0])),x1=Math.max(...P.map(p=>p[0])),t=Math.min(...P.map(p=>p[1])),b=Math.max(...P.map(p=>p[1]));
+ const R=[];for(let y=t;y<=b;y++){let s='';for(let x=x0;x<=x1;x++)s+=GED.set.has(x+','+y)?'#':'.';R.push(s)}
+ const G=clone(PF.glyphs||{});(G[GED.f]||={})[GED.c]=[t,R.join('/')];PF.glyphs=G;glDone('Huruf disimpan.')};
+$('ger').onclick=()=>{const G=clone(PF.glyphs||{});delete G[GED.f]?.[GED.c];if(G[GED.f]&&!Object.keys(G[GED.f]).length)delete G[GED.f];PF.glyphs=G;glDone('Huruf kembali seperti asli.')};
+$('gex').onclick=()=>$('ge').close();
+function sync(){gfApply();draw();const o=obj(),D=dim(),tx=o?.t==='text'?o:null;
  document.querySelectorAll('[data-t]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===tab)});
  document.querySelectorAll('[data-p]').forEach(p=>p.hidden=!p.dataset.p.split(' ').includes(tab));
  setv('pname',S.name);pgSync();$('tbn').hidden=!S.tpl;$('tbt').textContent=S.tpl?S.name:'';if(!saving)$('sv').textContent=dirty?'Belum disimpan':'';
